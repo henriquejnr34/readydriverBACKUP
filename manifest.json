@@ -1,0 +1,22 @@
+{
+  "short_name": "ReadyDriver",
+  "name": "ReadyDriver: Prontidão & Fadiga",
+  "icons": [
+    {
+      "src": "https://cdn.lineicons.com/4.0/lineicons.svg",
+      "type": "image/svg+xml",
+      "sizes": "192x192"
+    },
+    {
+      "src": "https://cdn.lineicons.com/4.0/lineicons.svg",
+      "type": "image/svg+xml",
+      "sizes": "512x512"
+    }
+  ],
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#0f172a",
+  "background_color": "#0f172a",
+  "orientation": "portrait",
+  "description": "Monitoramento de fadiga e prontidão cognitiva para motoristas profissionais."
+}

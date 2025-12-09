@@ -1,0 +1,9 @@
+{
+  "name": "ReadyDriver Mobile",
+  "description": "Aplicativo de prontidão cognitiva e monitoramento de fadiga para motoristas, com testes PVT e análise preditiva via IA.",
+  "requestFramePermissions": [
+    "geolocation",
+    "camera",
+    "microphone"
+  ]
+}
