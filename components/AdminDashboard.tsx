@@ -16,10 +16,8 @@ interface AdminDashboardProps {
 
 // --- MOCK DATA FOR UI ---
 // These will be replaced by API calls in Phase 3
-const MOCK_PENDING_TESTS = [
-   { id: 'p1', name: 'Lucas Mendes', vehicle: 'CCC-5555', hoursLate: 2 },
-   { id: 'p2', name: 'Ana Beatriz', vehicle: 'DDD-6666', hoursLate: 0.5 },
-];
+// MOCK_PENDING_TESTS removed
+
 
 const MOCK_AUDIT_LOGS: AuditLog[] = [
    { id: 'a1', timestamp: '2023-10-27 10:30:00', actorName: 'João P. Oliveira', action: 'TEST_FAILED', details: 'Falhou no teste PVT (Lapsos > 5)', severity: 'critical' },
@@ -367,30 +365,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
                      <div className="lg:col-span-1 bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 p-6 flex flex-col transition-colors">
                         <h3 className="font-bold text-lg mb-6 text-slate-800 dark:text-white flex items-center gap-2">
                            <i className="lni lni-timer text-amber-500"></i>
-                           Testes Pendentes
+                           Atenção Requerida
                         </h3>
+                        {/* Derive Pending/Attention items from Real Drivers */}
                         <div className="flex-1 overflow-y-auto space-y-3 pr-2">
-                           {MOCK_PENDING_TESTS.map(p => (
-                              <div key={p.id} className="p-4 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl flex justify-between items-center group hover:bg-amber-50 dark:hover:bg-amber-900/20 hover:border-amber-100 dark:hover:border-amber-800 transition-colors">
-                                 <div>
-                                    <p className="text-sm font-bold text-slate-800 dark:text-white group-hover:text-amber-900 dark:group-hover:text-amber-100">{p.name}</p>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400 group-hover:text-amber-700 dark:group-hover:text-amber-300">{p.vehicle}</p>
+                           {drivers
+                              .filter(d => d.status === ReadinessStatus.UNFIT || d.status === ReadinessStatus.WARNING)
+                              .map(d => (
+                                 <div key={d.id} className="p-4 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl flex justify-between items-center group hover:bg-amber-50 dark:hover:bg-amber-900/20 hover:border-amber-100 dark:hover:border-amber-800 transition-colors">
+                                    <div>
+                                       <p className="text-sm font-bold text-slate-800 dark:text-white group-hover:text-amber-900 dark:group-hover:text-amber-100">{d.name}</p>
+                                       <p className="text-xs text-slate-500 dark:text-slate-400 group-hover:text-amber-700 dark:group-hover:text-amber-300">{d.vehiclePlate || 'Sem Veículo'}</p>
+                                    </div>
+                                    <div className="text-right">
+                                       <span className="text-[10px] font-bold text-slate-400 uppercase group-hover:text-amber-600 dark:group-hover:text-amber-400">Status</span>
+                                       <p className={`text-sm font-mono font-bold ${d.status === ReadinessStatus.UNFIT ? 'text-rose-500' : 'text-amber-500'}`}>{d.status === ReadinessStatus.UNFIT ? 'INAPTO' : 'ATENÇÃO'}</p>
+                                    </div>
                                  </div>
-                                 <div className="text-right">
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase group-hover:text-amber-600 dark:group-hover:text-amber-400">Atraso</span>
-                                    <p className="text-sm font-mono font-bold text-rose-500">{p.hoursLate}h</p>
-                                 </div>
-                              </div>
-                           ))}
-                           {MOCK_PENDING_TESTS.length === 0 && (
+                              ))}
+                           {drivers.filter(d => d.status === ReadinessStatus.UNFIT || d.status === ReadinessStatus.WARNING).length === 0 && (
                               <div className="text-center text-slate-400 py-12 flex flex-col items-center">
                                  <i className="lni lni-checkmark-circle text-4xl mb-2 text-slate-200 dark:text-slate-700"></i>
-                                 <p>Todos em dia!</p>
+                                 <p>Tudo certo na frota!</p>
                               </div>
                            )}
                         </div>
-                        <Button variant="secondary" className="mt-6 !text-xs !py-3 !rounded-xl dark:bg-slate-800 dark:text-white dark:border-slate-700 dark:hover:bg-slate-700" onClick={() => addToast('Notificação enviada a todos!', 'success')}>
-                           <i className="lni lni-bullhorn mr-2"></i> Notificar Pendentes
+                        <Button variant="secondary" className="mt-6 !text-xs !py-3 !rounded-xl dark:bg-slate-800 dark:text-white dark:border-slate-700 dark:hover:bg-slate-700" onClick={() => addToast('Relatório solicitado.', 'info')}>
+                           <i className="lni lni-bullhorn mr-2"></i> Solicitar Relatório
                         </Button>
                      </div>
                   </div>
