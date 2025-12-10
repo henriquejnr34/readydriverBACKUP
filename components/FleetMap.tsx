@@ -31,7 +31,7 @@ export const FleetMap: React.FC<FleetMapProps> = ({ drivers, onSelectDriver }) =
 
   useEffect(() => {
     // If we have drivers, prioritize them
-    if (drivers.length > 0 && drivers[0].lat && drivers[0].lng) {
+    if (drivers.length > 0 && typeof drivers[0].lat === 'number' && typeof drivers[0].lng === 'number') {
       setViewCenter([drivers[0].lat, drivers[0].lng]);
       return;
     }
@@ -80,7 +80,7 @@ export const FleetMap: React.FC<FleetMapProps> = ({ drivers, onSelectDriver }) =
           className="map-tiles"
         />
 
-        <MapUpdater drivers={drivers} />
+
 
         {drivers.map(driver => {
           if (!driver.lat || !driver.lng) return null;
