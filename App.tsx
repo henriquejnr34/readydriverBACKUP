@@ -54,6 +54,7 @@ const App: React.FC = () => {
   // Modal States
   const [showSafetyPause, setShowSafetyPause] = useState(false);
   const [showQRCode, setShowQRCode] = useState(false);
+  const [incomingCall, setIncomingCall] = useState<{ callId: string, driverId: string, managerId: string } | null>(null);
 
   // Initialize Data
   // Initialize Data
@@ -64,8 +65,20 @@ const App: React.FC = () => {
     const newSocket = io(import.meta.env.VITE_API_URL || 'http://localhost:4000');
     setSocket(newSocket);
 
-    return () => { newSocket.close(); }
-  }, []);
+    // 3. Listen for Incoming Calls
+    socket.on('incomingCall', (data: { callId: string, driverId: string, managerId: string }) => {
+      // Only show if it matches current driver
+      if (currentUser && data.driverId === currentUser.id) {
+        addToast('📞 CHAMADA DE VÍDEO CHEGANDO...', 'warning');
+        setIncomingCall(data);
+      }
+    });
+
+    return () => {
+      newSocket.close();
+      newSocket.off('incomingCall');
+    }
+  }, [currentUser]);
 
   // Location Tracking
   useEffect(() => {
@@ -537,6 +550,33 @@ const App: React.FC = () => {
         </div>
       </main>
       <SOSButton onTrigger={handleSOS} />
+      {/* Incoming Call Modal */}
+      {incomingCall && (
+        <div className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-6 text-white animate-in zoom-in duration-300">
+          <div className="w-24 h-24 bg-indigo-600 rounded-full flex items-center justify-center mb-6 animate-bounce">
+            <i className="lni lni-phone text-4xl"></i>
+          </div>
+          <h2 className="text-3xl font-bold mb-2">Chamada do Gestor</h2>
+          <p className="text-slate-300 mb-8 text-center">O gestor quer falar com você agora.</p>
+
+          <div className="flex flex-col w-full gap-4 max-w-xs">
+            <a
+              href={`https://meet.google.com/landing?authuser=0`}
+              target="_blank"
+              onClick={() => setIncomingCall(null)}
+              className="w-full bg-green-500 hover:bg-green-600 text-white py-4 rounded-xl font-bold text-lg text-center shadow-lg shadow-green-500/30"
+            >
+              ATENDER AGORA
+            </a>
+            <button
+              onClick={() => setIncomingCall(null)}
+              className="w-full bg-slate-700 hover:bg-slate-600 text-white py-4 rounded-xl font-bold text-lg"
+            >
+              IGNORAR
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
