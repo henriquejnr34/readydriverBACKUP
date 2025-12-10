@@ -35,6 +35,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
    const { addToast, theme, toggleTheme } = useUI();
    const [tenant, setTenant] = useState(initialTenant);
    const [activeTab, setActiveTab] = useState<'overview' | 'map' | 'drivers' | 'audit' | 'settings'>('overview');
+   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
    const [selectedDriver, setSelectedDriver] = useState<DriverProfile | null>(null);
    const [isTelemedicineActive, setIsTelemedicineActive] = useState(false);
    const [telemedicineTarget, setTelemedicineTarget] = useState<DriverProfile | null>(null);
@@ -152,7 +153,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
    };
 
    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col md:flex-row font-sans transition-colors duration-300">
+      <div className="h-screen w-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col md:flex-row font-sans transition-colors duration-300">
+
+         {/* Mobile Header */}
+         <div className="md:hidden bg-slate-900 p-4 flex items-center justify-between shadow-md z-20 shrink-0">
+            <div className="flex items-center gap-3">
+               <div className="w-8 h-8 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-lg flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                  <i className="lni lni-protection text-white"></i>
+               </div>
+               <span className="font-bold text-white tracking-tight">ReadyDriver</span>
+            </div>
+            <button onClick={() => setIsMobileMenuOpen(true)} className="text-white p-2">
+               <i className="lni lni-menu text-2xl"></i>
+            </button>
+         </div>
+
+         {/* Mobile Overlay */}
+         {isMobileMenuOpen && (
+            <div
+               className="fixed inset-0 bg-black/50 z-30 md:hidden backdrop-blur-sm transition-opacity"
+               onClick={() => setIsMobileMenuOpen(false)}
+            />
+         )}
 
          {/* Modals */}
          {selectedDriver && (
@@ -172,7 +194,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
          )}
 
          {/* Sidebar Navigation */}
-         <aside className="bg-slate-900 text-white w-full md:w-72 flex-shrink-0 flex flex-col shadow-2xl z-20">
+         <aside className={`fixed inset-y-0 left-0 z-40 w-72 bg-slate-900 text-white flex flex-col shadow-2xl transition-transform duration-300 ease-in-out md:relative md:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
             <div className="p-8 border-b border-slate-800">
                <div className="flex items-center gap-4">
                   <div className="w-10 h-10 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
@@ -203,7 +225,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
                ].map(item => (
                   <button
                      key={item.id}
-                     onClick={() => setActiveTab(item.id as any)}
+                     onClick={() => {
+                        setActiveTab(item.id as any);
+                        setIsMobileMenuOpen(false);
+                     }}
                      className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all duration-200 group ${activeTab === item.id
                         ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/50'
                         : 'text-slate-400 hover:bg-slate-800 hover:text-white'
