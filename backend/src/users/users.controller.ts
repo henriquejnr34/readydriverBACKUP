@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, NotFoundException } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { Prisma } from '@prisma/client';
 import { AuthGuard } from '@nestjs/passport';
@@ -14,10 +14,14 @@ export class UsersController {
     }
 
     @Get('me')
-    getMe(@Request() req) {
-        // The JWT Strategy injects the user object into req.user
-        // userId comes from the 'sub' claim in the Supabase token
-        return this.usersService.findOne(req.user.userId);
+    async getMe(@Request() req) {
+        console.log('GET /users/me requested for ID:', req.user.userId);
+        const user = await this.usersService.findOne(req.user.userId);
+        if (!user) {
+            console.error(`User not found in DB for ID: ${req.user.userId}`);
+            throw new NotFoundException(`User not found in DB. Token ID: ${req.user.userId}`);
+        }
+        return user;
     }
 
     @Get()

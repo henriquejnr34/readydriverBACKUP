@@ -51,7 +51,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
 
           onLogin(userProfile, userProfile.tenant);
         } else {
-          throw new Error("Perfil de usuário não encontrado no sistema.");
+          // This happens if backend returns null (user mismatch)
+          throw new Error(`Perfil não encontrado. Supabase ID: ${data.session.user.id} | Verifique se o usuário existe no Prisma.`);
         }
       }
     } catch (err: any) {

@@ -29,7 +29,7 @@ const MOCK_AUDIT_LOGS: AuditLog[] = [
    { id: 'a5', timestamp: '2023-10-27 09:00:00', actorName: 'Carlos Silva', action: 'TEST_PASSED', details: 'Aprovado em PVT e KSS', severity: 'info' },
 ];
 
-const socket = io('http://localhost:4000');
+const socket = io(import.meta.env.VITE_API_URL || 'http://localhost:4000');
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: initialTenant, onLogout }) => {
    const { addToast, theme, toggleTheme } = useUI();
