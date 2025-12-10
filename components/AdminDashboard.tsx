@@ -60,10 +60,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
             */
 
             // Using MOCK + Socket Updates for instant gratification check
-            setDrivers([
-               { id: '1', name: 'Carlos Silva', license: '12345678900', phone: '(11) 99999-1001', status: ReadinessStatus.FIT, lastTestTime: '10 min ago', riskScore: 98, streakDays: 45, vehiclePlate: 'DHL-9821', lat: -23.5505, lng: -46.6333, trainings: [] },
-               { id: '2', name: 'Roberto Santos', license: '98765432100', phone: '(11) 99999-1002', status: ReadinessStatus.WARNING, lastTestTime: '2 min ago', riskScore: 75, streakDays: 12, vehiclePlate: 'JKS-1923', lat: -23.5605, lng: -46.6433, trainings: [] },
-            ]);
+            // Start with empty list to allow real socket data to populate (and center map)
+            setDrivers([]);
 
          } catch (error) {
             console.error("Failed to load data", error);
@@ -78,12 +76,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
       });
 
       socket.on('driverLocationUpdated', (data: any) => {
-         setDrivers(prev => prev.map(d => {
-            if (d.id === data.driverId) {
-               return { ...d, lat: data.lat, lng: data.lng, status: data.status as ReadinessStatus };
+         setDrivers(prev => {
+            const existing index = prev.findIndex(d => d.id === data.driverId);
+            if (index >= 0) {
+               return prev.map(d => d.id === data.driverId ? { ...d, lat: data.lat, lng: data.lng, status: data.status as ReadinessStatus } : d);
+            } else {
+               // New Driver Found on Socket! Add them.
+               return [...prev, {
+                  id: data.driverId,
+                  name: `Motorista ${data.driverId.substring(0, 4)}`, // Fallback name
+                  license: '---',
+                  phone: '---',
+                  status: data.status as ReadinessStatus,
+                  lastTestTime: 'Agora',
+                  riskScore: 0,
+                  streakDays: 0,
+                  vehiclePlate: '---',
+                  lat: data.lat,
+                  lng: data.lng,
+                  trainings: []
+               }];
             }
-            return d;
-         }));
+         });
       });
 
       socket.on('newCriticalAlert', (data: any) => {
