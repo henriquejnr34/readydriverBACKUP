@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { TestType, ReadinessStatus, AnyTestResult, GeminiAnalysis, HeartRateSample, PVTResult, User, Tenant, Training, DVIRResult, WeatherContext, SafetyReport } from './types';
+import { io, Socket } from 'socket.io-client';
 import { PVTTest } from './components/PVTTest';
 import { KSSTest } from './components/KSSTest';
 import { GoNoGoTest } from './components/GoNoGoTest';
@@ -30,6 +31,7 @@ const App: React.FC = () => {
   // Auth State
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [currentTenant, setCurrentTenant] = useState<Tenant | null>(null);
+  const [socket, setSocket] = useState<Socket | null>(null);
 
   // App Global State
   const [isOfflineMode, setIsOfflineMode] = useState(false);
@@ -52,24 +54,47 @@ const App: React.FC = () => {
   const [showQRCode, setShowQRCode] = useState(false);
 
   // Initialize Data
+  // Initialize Data
   useEffect(() => {
     setPendingSync(offlineService.getPendingCount());
-    fetchLocalWeather(-23.5505, -46.6333).then(setWeather);
 
-    // Request Permissions Proactively
-    const requestPermissions = async () => {
-      try {
-        // Location
-        navigator.geolocation.getCurrentPosition(() => { }, () => { });
+    // Connect to Socket
+    const newSocket = io(import.meta.env.VITE_API_URL || 'http://localhost:4000');
+    setSocket(newSocket);
 
-        // Camera & Mic
-        await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      } catch (e) {
-        console.log("Permission request deferred or denied", e);
-      }
-    };
-    requestPermissions();
+    return () => { newSocket.close(); }
+  }, []);
 
+  // Location Tracking
+  useEffect(() => {
+    if (!currentUser || !socket) return;
+
+    const watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+
+        // 1. Update Weather
+        fetchLocalWeather(latitude, longitude).then(setWeather);
+
+        // 2. Emit to Backend (for Fleet Map)
+        socket.emit('updateLocation', {
+          driverId: currentUser.id,
+          lat: latitude,
+          lng: longitude,
+          status: status
+        });
+      },
+      (error) => console.log('Location Error:', error),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 1000 }
+    );
+
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [currentUser, socket, status]);
+
+  // Proactive Permissions (Location Only)
+  useEffect(() => {
+    // Just trigger the prompt if not already granted
+    navigator.geolocation.getCurrentPosition(() => { }, () => { });
   }, []);
 
   // Mock Driver Trainings
@@ -369,8 +394,8 @@ const App: React.FC = () => {
 
         {/* Status Card */}
         <div className={`relative p-8 rounded-3xl shadow-xl overflow-hidden transition-all duration-500 text-white ${status === ReadinessStatus.FIT ? 'bg-gradient-to-br from-emerald-500 to-emerald-700 shadow-emerald-200 dark:shadow-none' :
-            status === ReadinessStatus.WARNING ? 'bg-gradient-to-br from-amber-500 to-amber-700 shadow-amber-200 dark:shadow-none' :
-              status === ReadinessStatus.PAUSED ? 'bg-gradient-to-br from-indigo-500 to-indigo-700 shadow-indigo-200 dark:shadow-none' : 'bg-gradient-to-br from-rose-500 to-rose-700 shadow-rose-200 dark:shadow-none'
+          status === ReadinessStatus.WARNING ? 'bg-gradient-to-br from-amber-500 to-amber-700 shadow-amber-200 dark:shadow-none' :
+            status === ReadinessStatus.PAUSED ? 'bg-gradient-to-br from-indigo-500 to-indigo-700 shadow-indigo-200 dark:shadow-none' : 'bg-gradient-to-br from-rose-500 to-rose-700 shadow-rose-200 dark:shadow-none'
           }`}>
           {/* Background Pattern */}
           <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-16 -mt-16 blur-3xl"></div>
@@ -384,7 +409,7 @@ const App: React.FC = () => {
               </div>
               <div className="w-14 h-14 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center shadow-inner border border-white/10">
                 <i className={`lni text-3xl ${status === ReadinessStatus.FIT ? 'lni-checkmark' :
-                    status === ReadinessStatus.PAUSED ? 'lni-pause' : 'lni-warning'
+                  status === ReadinessStatus.PAUSED ? 'lni-pause' : 'lni-warning'
                   }`}></i>
               </div>
             </div>
