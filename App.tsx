@@ -66,7 +66,7 @@ const App: React.FC = () => {
     setSocket(newSocket);
 
     // 3. Listen for Incoming Calls
-    socket.on('incomingCall', (data: { callId: string, driverId: string, managerId: string }) => {
+    newSocket.on('incomingCall', (data: { callId: string, driverId: string, managerId: string }) => {
       // Only show if it matches current driver
       if (currentUser && data.driverId === currentUser.id) {
         addToast('📞 CHAMADA DE VÍDEO CHEGANDO...', 'warning');
