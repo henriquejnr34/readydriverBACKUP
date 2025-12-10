@@ -77,7 +77,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
 
       socket.on('driverLocationUpdated', (data: any) => {
          setDrivers(prev => {
-            const existing index = prev.findIndex(d => d.id === data.driverId);
+            const index = prev.findIndex(d => d.id === data.driverId);
             if (index >= 0) {
                return prev.map(d => d.id === data.driverId ? { ...d, lat: data.lat, lng: data.lng, status: data.status as ReadinessStatus } : d);
             } else {
