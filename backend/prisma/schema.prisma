@@ -17,6 +17,7 @@ model Tenant {
   name      String
   users     User[]
   vehicles  Vehicle[]
+  settings  Json?     // Stores configuration like requiredTests, fatigueThreshold
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 }
