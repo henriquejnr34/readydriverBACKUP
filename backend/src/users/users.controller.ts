@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { Prisma } from '@prisma/client';
 import { AuthGuard } from '@nestjs/passport';
@@ -11,6 +11,13 @@ export class UsersController {
     @Post()
     create(@Body() data: Prisma.UserCreateInput) {
         return this.usersService.createUser(data);
+    }
+
+    @Get('me')
+    getMe(@Request() req) {
+        // The JWT Strategy injects the user object into req.user
+        // userId comes from the 'sub' claim in the Supabase token
+        return this.usersService.findOne(req.user.userId);
     }
 
     @Get()

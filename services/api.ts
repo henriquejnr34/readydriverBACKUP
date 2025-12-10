@@ -5,23 +5,29 @@ const api = axios.create({
 });
 
 // Add a request interceptor to include the JWT token
-api.interceptors.request.use((config) => {
-    const token = localStorage.getItem('supabase.auth.token'); // Adjust key based on Supabase Auth
-    // Note: If using Supabase JS Client mostly, we might get the session from there.
-    // For now, assuming we store the session token manually or via a standard key.
+api.interceptors.request.use(async (config) => {
+    // Attempt to get the session from Supabase Client (if imported, else check localStorage)
+    // For simplicity, we check the standard Supabase local storage key
+    // The key format is `sb-<project-ref>-auth-token`
 
-    // Actually, let's grab the token from the current session if available in localStorage
-    // Usually Supabase stores it as `sb-<project-ref>-auth-token`
-    // For this implementation, let's assume the user will login via the UI and we save `access_token`
+    // However, since we might assume the token is set via defaults in LoginScreen, let's also check that.
+    // If not set, let's check localStorage.
 
-    const storedSession = localStorage.getItem('session');
-    if (storedSession) {
-        const session = JSON.parse(storedSession);
-        if (session?.access_token) {
-            config.headers.Authorization = `Bearer ${session.access_token}`;
+    if (!config.headers.Authorization) {
+        // Try to find the token in localStorage (Supabase default)
+        const keys = Object.keys(localStorage);
+        const supabaseKey = keys.find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+
+        if (supabaseKey) {
+            const sessionStr = localStorage.getItem(supabaseKey);
+            if (sessionStr) {
+                const session = JSON.parse(sessionStr);
+                if (session.access_token) {
+                    config.headers.Authorization = `Bearer ${session.access_token}`;
+                }
+            }
         }
     }
-
     return config;
 });
 
