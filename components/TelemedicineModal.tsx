@@ -13,7 +13,7 @@ export const TelemedicineModal: React.FC<TelemedicineModalProps> = ({ driver, ca
   // Use Call ID for room if available, otherwise fallback (or wait)
   // We add config params to skip prejoin page and set name
   const roomName = callId ? `ReadyDriver-Call-${callId}` : `ReadyDriver-Init-${driver.id}`;
-  const meetingUrl = `https://meet.jit.si/${roomName}#userInfo.displayName="Gestor"&config.prejoinPageEnabled=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false`;
+  const meetingUrl = `https://meet.jit.si/${roomName}#userInfo.displayName="Gestor"&config.prejoinPageEnabled=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false&config.disableDeepLinking=true`;
 
   return (
     <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
