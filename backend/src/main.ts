@@ -9,8 +9,8 @@ async function bootstrap() {
             'http://localhost:5173',
             'http://localhost:3000',
             'http://localhost', // Android Capacitor
+            'https://localhost', // Android Capacitor (Secure)
             'capacitor://localhost', // iOS Capacitor
-            '*' // Allow all for now to ensure mobile connectivity
         ],
         methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
         credentials: true,
