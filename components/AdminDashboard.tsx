@@ -6,6 +6,7 @@ import { DriverDetailsModal } from './DriverDetailsModal';
 import { FleetMap } from './FleetMap';
 import { useUI } from '../contexts/UIContext';
 import { UserService, VehicleService } from '../services/api';
+import api from '../services/api';
 import { io } from 'socket.io-client';
 
 interface AdminDashboardProps {
@@ -110,34 +111,70 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
       }
    }, []);
 
-   const startTelemedicine = (driver: DriverProfile) => {
+   const [currentCallId, setCurrentCallId] = useState<string | null>(null);
+
+   const startTelemedicine = async (driver: DriverProfile) => {
       setTelemedicineTarget(driver);
       setIsTelemedicineActive(true);
       addToast(`Iniciando chamada com ${driver.name}...`, 'info');
+
+      try {
+         const res = await api.post('/call-logs', { driverId: driver.id });
+         setCurrentCallId(res.data.id);
+      } catch (e) {
+         console.error("Failed to log call start", e);
+      }
    };
 
-   const handleAssignTraining = (driverId: string) => {
-      setDrivers(prev => prev.map(d => {
-         if (d.id === driverId) {
-            return {
-               ...d,
-               trainings: [
-                  ...d.trainings,
-                  {
-                     id: `tr-${Date.now()}`,
-                     title: "Higiene do Sono & Fadiga",
-                     description: "Curso obrigatório devido a resultado INAPTO recente.",
-                     assignedDate: new Date().toISOString(),
-                     dueDate: new Date(Date.now() + 604800000).toISOString(), // +7 days
-                     completed: false
-                  }
-               ]
-            };
+   const endTelemedicine = async () => {
+      setIsTelemedicineActive(false);
+      if (currentCallId) {
+         try {
+            await api.patch(`/call-logs/${currentCallId}`, {
+               endTime: new Date(),
+               notes: "Chamada encerrada pelo gestor."
+            });
+            setCurrentCallId(null);
+            addToast("Chamada registrada no histórico.", 'success');
+         } catch (e) {
+            console.error("Failed to log call end", e);
          }
-         return d;
-      }));
-      addToast("Treinamento atribuído com sucesso!", 'success');
-      setSelectedDriver(null);
+      }
+   };
+
+   const handleAssignTraining = async (driverId: string) => {
+      try {
+         await api.post('/users/assign-training', {
+            userId: driverId,
+            trainingId: 'fatigue-101', // ID or Title handled by backend
+            dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+         });
+
+         setDrivers(prev => prev.map(d => {
+            if (d.id === driverId) {
+               return {
+                  ...d,
+                  trainings: [
+                     ...d.trainings,
+                     {
+                        id: `tr-${Date.now()}`,
+                        title: "Higiene do Sono & Fadiga",
+                        description: "Curso obrigatório (Atribuído pelo Gestor)",
+                        assignedDate: new Date().toISOString(),
+                        dueDate: new Date(Date.now() + 604800000).toISOString(),
+                        completed: false
+                     }
+                  ]
+               };
+            }
+            return d;
+         }));
+         addToast("Treinamento atribuído com sucesso!", 'success');
+         setSelectedDriver(null);
+      } catch (e) {
+         console.error(e);
+         addToast("Erro ao atribuir treinamento.", 'error');
+      }
    };
 
    const getStatusBadge = (status: ReadinessStatus) => {
@@ -203,7 +240,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
          {isTelemedicineActive && telemedicineTarget && (
             <TelemedicineModal
                driver={telemedicineTarget}
-               onClose={() => setIsTelemedicineActive(false)}
+               onClose={endTelemedicine}
             />
          )}
 

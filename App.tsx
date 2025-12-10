@@ -18,6 +18,8 @@ import { LoginScreen } from './components/LoginScreen';
 import { AdminDashboard } from './components/AdminDashboard';
 import { SleepScheduler } from './components/SleepScheduler';
 import { SafetyPauseModal } from './components/SafetyPauseModal';
+import { AnalysisService } from './services/analysisService';
+import api from './services/api';
 import { QRCodePass } from './components/QRCodePass';
 import { analyzeFatigueRisk } from './services/geminiService';
 import { offlineService } from './services/offlineService';

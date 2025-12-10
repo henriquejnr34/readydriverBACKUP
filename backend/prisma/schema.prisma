@@ -44,6 +44,21 @@ model User {
   
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
+
+  // Call Logs
+  callsAsManager CallLog[]     @relation("ManagerCalls")
+  callsAsDriver  CallLog[]     @relation("DriverCalls")
+}
+
+model CallLog {
+  id        String    @id @default(uuid())
+  managerId String
+  manager   User      @relation("ManagerCalls", fields: [managerId], references: [id])
+  driverId  String
+  driver    User      @relation("DriverCalls", fields: [driverId], references: [id])
+  startTime DateTime  @default(now())
+  endTime   DateTime?
+  notes     String?
 }
 
 model Vehicle {

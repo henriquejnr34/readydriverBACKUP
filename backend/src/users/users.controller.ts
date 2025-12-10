@@ -24,6 +24,13 @@ export class UsersController {
         return user;
     }
 
+    @Post('assign-training')
+    async assignTraining(@Body() body: { userId: string, trainingId: string, dueDate?: Date }) {
+        // Simple passthrough to service (requires implementing in service or just using prisma directly here for MVP)
+        // Let's implement in service properly.
+        return this.usersService.assignTraining(body.userId, body.trainingId, body.dueDate);
+    }
+
     @Get()
     findAll() {
         return this.usersService.findAll();

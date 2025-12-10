@@ -37,4 +37,27 @@ export class UsersService {
             where: { id },
         });
     }
+
+    async assignTraining(userId: string, trainingTitle: string, dueDate?: Date) {
+        // 1. Find or Create Training (Simplified for MVP)
+        let training = await this.prisma.training.findFirst({ where: { title: trainingTitle } });
+        if (!training) {
+            training = await this.prisma.training.create({
+                data: {
+                    title: trainingTitle,
+                    description: "Treinamento atribuído pelo Gestor",
+                    dueDate: dueDate || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // +7 days
+                }
+            });
+        }
+
+        // 2. Assign to User
+        return this.prisma.userTraining.create({
+            data: {
+                userId,
+                trainingId: training.id,
+                completed: false
+            }
+        });
+    }
 }
