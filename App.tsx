@@ -552,27 +552,27 @@ const App: React.FC = () => {
       <SOSButton onTrigger={handleSOS} />
       {/* Incoming Call Modal */}
       {incomingCall && (
-        <div className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-6 text-white animate-in zoom-in duration-300">
-          <div className="w-24 h-24 bg-indigo-600 rounded-full flex items-center justify-center mb-6 animate-bounce">
-            <i className="lni lni-phone text-4xl"></i>
-          </div>
-          <h2 className="text-3xl font-bold mb-2">Chamada do Gestor</h2>
-          <p className="text-slate-300 mb-8 text-center">O gestor quer falar com você agora.</p>
+        <div className="fixed inset-0 z-50 bg-black flex flex-col items-center justify-center animate-in zoom-in duration-300">
 
-          <div className="flex flex-col w-full gap-4 max-w-xs">
-            <a
-              href={`https://meet.jit.si/ReadyDriver-Call-${incomingCall.callId}#config.prejoinPageEnabled=false`}
-              target="_blank"
-              onClick={() => setIncomingCall(null)}
-              className="w-full bg-green-500 hover:bg-green-600 text-white py-4 rounded-xl font-bold text-lg text-center shadow-lg shadow-green-500/30"
-            >
-              ATENDER AGORA
-            </a>
+          <div className="absolute top-0 left-0 right-0 p-4 bg-gradient-to-b from-black/80 to-transparent flex justify-between z-10 pointer-events-none">
+            <div className="text-white">
+              <h3 className="font-bold text-lg">Chamada de Emergência</h3>
+              <p className="text-sm opacity-80">Gestor de Frota</p>
+            </div>
+          </div>
+
+          <iframe
+            src={`https://meet.jit.si/ReadyDriver-Call-${incomingCall.callId}#userInfo.displayName="${encodeURIComponent(currentUser?.name || 'Motorista')}"&config.prejoinPageEnabled=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false`}
+            className="w-full h-full border-0"
+            allow="camera; microphone; display-capture; autoplay"
+          />
+
+          <div className="absolute bottom-8 left-0 right-0 flex justify-center z-10">
             <button
               onClick={() => setIncomingCall(null)}
-              className="w-full bg-slate-700 hover:bg-slate-600 text-white py-4 rounded-xl font-bold text-lg"
+              className="bg-rose-600 hover:bg-rose-700 text-white rounded-full p-6 shadow-xl active:scale-95 transition-transform"
             >
-              IGNORAR
+              <i className="lni lni-phone text-3xl"></i>
             </button>
           </div>
         </div>
