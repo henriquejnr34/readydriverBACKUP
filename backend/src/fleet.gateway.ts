@@ -11,7 +11,14 @@ import { Server, Socket } from 'socket.io';
 
 @WebSocketGateway({
     cors: {
-        origin: ['https://readydriver.resultik.digital', 'http://localhost:5173', 'http://localhost:3000'],
+        origin: [
+            'https://readydriver.resultik.digital',
+            'http://localhost:5173',
+            'http://localhost:3000',
+            'http://localhost',
+            'https://localhost',
+            'capacitor://localhost'
+        ],
         credentials: true,
     },
 })
