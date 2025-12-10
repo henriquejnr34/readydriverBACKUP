@@ -505,15 +505,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
                               </td>
                               <td className="px-6 py-4 text-right">
                                  <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    {driver.status === ReadinessStatus.UNFIT && (
-                                       <button
-                                          onClick={() => startTelemedicine(driver)}
-                                          className="w-8 h-8 flex items-center justify-center bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded-lg hover:bg-rose-200 dark:hover:bg-rose-900/50 hover:scale-110 transition-all shadow-sm"
-                                          title="Iniciar Telemedicina"
-                                       >
-                                          <i className="lni lni-video"></i>
-                                       </button>
-                                    )}
+                                    <button
+                                       onClick={() => startTelemedicine(driver)}
+                                       className="w-8 h-8 flex items-center justify-center bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded-lg hover:bg-rose-200 dark:hover:bg-rose-900/50 hover:scale-110 transition-all shadow-sm"
+                                       title="Iniciar Telemedicina"
+                                    >
+                                       <i className="lni lni-video"></i>
+                                    </button>
                                     <button
                                        onClick={() => setSelectedDriver(driver)}
                                        className="w-8 h-8 flex items-center justify-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-300 hover:scale-110 transition-all shadow-sm"

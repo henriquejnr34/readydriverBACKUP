@@ -229,8 +229,17 @@ const App: React.FC = () => {
     }
   };
 
+  // SOS Handler
   const handleSOS = () => {
-    addToast(`ALERTA SOS ENVIADO! Localização compartilhada.`, 'error');
+    if (socket && currentUser) {
+      socket.emit('sendAlert', {
+        driverId: currentUser.id,
+        type: 'SOS',
+        message: `SOS ACIONADO POR ${currentUser.name}!`,
+        timestamp: new Date().toISOString()
+      });
+    }
+    addToast(`ALERTA SOS ENVIADO! Ajudar a caminho.`, 'error');
   };
 
   const handleSafetyPauseConfirm = (report: SafetyReport) => {
