@@ -561,7 +561,7 @@ const App: React.FC = () => {
 
           <div className="flex flex-col w-full gap-4 max-w-xs">
             <a
-              href={`https://meet.google.com/landing?authuser=0`}
+              href={`https://meet.jit.si/ReadyDriver-Call-${incomingCall.callId}#config.prejoinPageEnabled=false`}
               target="_blank"
               onClick={() => setIncomingCall(null)}
               className="w-full bg-green-500 hover:bg-green-600 text-white py-4 rounded-xl font-bold text-lg text-center shadow-lg shadow-green-500/30"

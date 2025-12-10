@@ -3,15 +3,17 @@ import { DriverProfile } from '../types';
 
 interface TelemedicineModalProps {
   driver: DriverProfile;
+  callId: string | null;
   onClose: () => void;
 }
 
-export const TelemedicineModal: React.FC<TelemedicineModalProps> = ({ driver, onClose }) => {
+export const TelemedicineModal: React.FC<TelemedicineModalProps> = ({ driver, callId, onClose }) => {
   const [loading, setLoading] = useState(true);
 
-  // Unique room name based on Driver ID to ensure consistency
-  const roomName = `ReadyDriver-Telemed-${driver.id}-${new Date().getDate()}`;
-  const meetingUrl = `https://meet.jit.si/${roomName}`;
+  // Use Call ID for room if available, otherwise fallback (or wait)
+  // We add config params to skip prejoin page
+  const roomName = callId ? `ReadyDriver-Call-${callId}` : `ReadyDriver-Init-${driver.id}`;
+  const meetingUrl = `https://meet.jit.si/${roomName}#config.prejoinPageEnabled=false`;
 
   return (
     <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">

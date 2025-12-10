@@ -240,6 +240,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
          {isTelemedicineActive && telemedicineTarget && (
             <TelemedicineModal
                driver={telemedicineTarget}
+               callId={currentCallId}
                onClose={endTelemedicine}
             />
          )}
