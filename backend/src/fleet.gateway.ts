@@ -11,7 +11,8 @@ import { Server, Socket } from 'socket.io';
 
 @WebSocketGateway({
     cors: {
-        origin: '*', // In production, replace with specific domain
+        origin: ['https://readydriver.resultik.digital', 'http://localhost:5173', 'http://localhost:3000'],
+        credentials: true,
     },
 })
 export class FleetGateway implements OnGatewayConnection, OnGatewayDisconnect {

@@ -20,7 +20,9 @@ interface FleetMapProps {
 const MapUpdater: React.FC<{ center: [number, number] }> = ({ center }) => {
   const map = useMap();
   useEffect(() => {
-    map.setView(center, 13);
+    if (center && typeof center[0] === 'number' && typeof center[1] === 'number') {
+      map.setView(center, 13);
+    }
   }, [center, map]);
   return null;
 }

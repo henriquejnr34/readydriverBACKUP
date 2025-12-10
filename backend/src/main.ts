@@ -3,7 +3,11 @@ import { AppModule } from './app.module';
 
 async function bootstrap() {
     const app = await NestFactory.create(AppModule);
-    app.enableCors(); // Allow frontend to connect
+    app.enableCors({
+        origin: ['https://readydriver.resultik.digital', 'http://localhost:5173', 'http://localhost:3000'],
+        methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
+        credentials: true,
+    });
     await app.listen(process.env.PORT || 4000);
     console.log(`Application is running on: ${await app.getUrl()}`);
 }
