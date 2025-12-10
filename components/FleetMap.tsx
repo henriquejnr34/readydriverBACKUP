@@ -17,20 +17,36 @@ interface FleetMapProps {
   onSelectDriver: (driver: DriverProfile) => void;
 }
 
-// Component to recenter map when driver coordinates update
-const MapUpdater: React.FC<{ drivers: DriverProfile[] }> = ({ drivers }) => {
+const MapUpdater: React.FC<{ center: [number, number] }> = ({ center }) => {
   const map = useMap();
   useEffect(() => {
-    if (drivers.length > 0 && drivers[0].lat && drivers[0].lng) {
-      map.setView([drivers[0].lat, drivers[0].lng], 13);
-    }
-  }, [drivers, map]);
+    map.setView(center, 13);
+  }, [center, map]);
   return null;
 }
 
 export const FleetMap: React.FC<FleetMapProps> = ({ drivers, onSelectDriver }) => {
-  const centerLat = drivers.length > 0 && drivers[0].lat ? drivers[0].lat : -23.5505;
-  const centerLng = drivers.length > 0 && drivers[0].lng ? drivers[0].lng : -46.6333;
+  const [viewCenter, setViewCenter] = React.useState<[number, number]>([-23.5505, -46.6333]);
+  const [hasUserLocation, setHasUserLocation] = React.useState(false);
+
+  useEffect(() => {
+    // If we have drivers, prioritize them
+    if (drivers.length > 0 && drivers[0].lat && drivers[0].lng) {
+      setViewCenter([drivers[0].lat, drivers[0].lng]);
+      return;
+    }
+
+    // Otherwise, try to get user's location
+    if (!hasUserLocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setViewCenter([pos.coords.latitude, pos.coords.longitude]);
+          setHasUserLocation(true);
+        },
+        (err) => console.log("Map geolocation denied/error", err)
+      );
+    }
+  }, [drivers, hasUserLocation]);
 
   const getMarkerIcon = (status: ReadinessStatus) => {
     let color = 'gray';
@@ -52,11 +68,12 @@ export const FleetMap: React.FC<FleetMapProps> = ({ drivers, onSelectDriver }) =
   return (
     <div className="relative w-full h-[600px] bg-slate-900 rounded-3xl overflow-hidden shadow-2xl border border-slate-800 z-0">
       <MapContainer
-        center={[centerLat, centerLng]}
+        center={viewCenter}
         zoom={12}
         style={{ height: '100%', width: '100%' }}
         scrollWheelZoom={true}
       >
+        <MapUpdater center={viewCenter} />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
