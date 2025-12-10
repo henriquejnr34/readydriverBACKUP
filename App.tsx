@@ -61,6 +61,19 @@ const App: React.FC = () => {
   useEffect(() => {
     setPendingSync(offlineService.getPendingCount());
 
+    // Restore Session from Supabase & LocalStorage
+    const restoreSession = async () => {
+      const userStr = localStorage.getItem('rd_user');
+      const tenantStr = localStorage.getItem('rd_tenant');
+
+      if (userStr && tenantStr) {
+        setCurrentUser(JSON.parse(userStr));
+        setCurrentTenant(JSON.parse(tenantStr));
+        addToast('Sessão restaurada.', 'info');
+      }
+    };
+    restoreSession();
+
     // Connect to Socket
     const newSocket = io(import.meta.env.VITE_API_URL || 'http://localhost:4000');
     setSocket(newSocket);
@@ -78,7 +91,7 @@ const App: React.FC = () => {
       newSocket.close();
       newSocket.off('incomingCall');
     }
-  }, [currentUser]);
+  }, []); // Remove currentUser dependency to avoid loop, we check state in handler or ref trigger
 
   // Location Tracking
   useEffect(() => {
@@ -140,6 +153,9 @@ const App: React.FC = () => {
   const handleLogout = () => {
     setCurrentUser(null);
     setCurrentTenant(null);
+    localStorage.removeItem('rd_user');
+    localStorage.removeItem('rd_tenant');
+    // supabase.auth.signOut(); // We can add this if we want full signout
     setView('dashboard');
     setHistory([]);
     setStatus(ReadinessStatus.FIT);

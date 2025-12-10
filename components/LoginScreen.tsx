@@ -49,6 +49,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
           // Fix: ensure Tenant is present
           if (!userProfile.tenant) throw new Error("Usuário sem vínculo com empresa (Tenant).");
 
+          // Persist Session
+          localStorage.setItem('rd_user', JSON.stringify(userProfile));
+          localStorage.setItem('rd_tenant', JSON.stringify(userProfile.tenant));
+
           onLogin(userProfile, userProfile.tenant);
         } else {
           // This happens if backend returns null (user mismatch)
