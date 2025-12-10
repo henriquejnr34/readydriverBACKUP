@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { DriverProfile } from '../types';
-import { Button } from './Button';
 
 interface TelemedicineModalProps {
   driver: DriverProfile;
@@ -8,84 +7,70 @@ interface TelemedicineModalProps {
 }
 
 export const TelemedicineModal: React.FC<TelemedicineModalProps> = ({ driver, onClose }) => {
-  const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'ended'>('connecting');
-  const [timer, setTimer] = useState(0);
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const t1 = setTimeout(() => setConnectionStatus('connected'), 1500);
-    return () => clearTimeout(t1);
-  }, []);
-
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval>;
-    if (connectionStatus === 'connected') {
-      interval = setInterval(() => setTimer(t => t + 1), 1000);
-    }
-    return () => clearInterval(interval);
-  }, [connectionStatus]);
-
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
+  // Unique room name based on Driver ID to ensure consistency
+  const roomName = `ReadyDriver-Telemed-${driver.id}-${new Date().getDate()}`;
+  const meetingUrl = `https://meet.jit.si/${roomName}`;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/90 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-slate-800 w-full max-w-4xl rounded-2xl overflow-hidden shadow-2xl flex flex-col h-[80vh]">
-        
+    <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-slate-900 w-full max-w-5xl h-[80vh] rounded-3xl overflow-hidden shadow-2xl flex flex-col border border-slate-200 dark:border-slate-700 animate-in fade-in zoom-in-95 duration-300">
+
         {/* Header */}
-        <div className="bg-slate-900 p-4 flex justify-between items-center border-b border-slate-700">
+        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900">
           <div className="flex items-center gap-3">
-             <div className="w-3 h-3 rounded-full bg-rose-500 animate-pulse"></div>
-             <span className="text-white font-bold">Telemedicina de Urgência</span>
+            <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-900/20 flex items-center justify-center text-rose-600 dark:text-rose-400">
+              <i className="lni lni-ambulance text-xl"></i>
+            </div>
+            <div>
+              <h3 className="text-xl font-black text-slate-800 dark:text-white">Telemedicina de Emergência</h3>
+              <p className="text-sm text-slate-500 dark:text-slate-400 font-bold">
+                Conectando com <span className="text-indigo-600 dark:text-indigo-400">{driver.name}</span>
+              </p>
+            </div>
           </div>
-          <div className="text-slate-400 font-mono">{formatTime(timer)}</div>
+          <button
+            onClick={onClose}
+            className="w-10 h-10 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center"
+          >
+            <i className="lni lni-close text-lg"></i>
+          </button>
         </div>
 
-        {/* Main Video Area */}
-        <div className="flex-1 relative bg-black flex items-center justify-center">
-           {connectionStatus === 'connecting' && (
-             <div className="text-center">
-                <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-rose-500 border-white/20 mx-auto mb-4"></div>
-                <p className="text-white font-medium">Conectando com {driver.name}...</p>
-             </div>
-           )}
-           
-           {connectionStatus === 'connected' && (
-             <>
-               <div className="absolute inset-0 flex items-center justify-center">
-                  <i className="lni lni-user text-9xl text-slate-700 opacity-50"></i>
-                  <p className="absolute bottom-10 text-white/50">Câmera do Motorista (Simulação)</p>
-               </div>
-               
-               {/* Doctor PiP */}
-               <div className="absolute top-4 right-4 w-48 h-36 bg-slate-700 rounded-lg border-2 border-slate-600 shadow-xl flex items-center justify-center">
-                  <span className="text-xs text-white">Sua Câmera</span>
-               </div>
-             </>
-           )}
+        {/* Video Area */}
+        <div className="flex-1 bg-black relative group">
+          {loading && (
+            <div className="absolute inset-0 flex items-center justify-center z-0">
+              <div className="flex flex-col items-center gap-4">
+                <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+                <p className="text-white font-bold opacity-70 animate-pulse">Estabelecendo conexão segura...</p>
+              </div>
+            </div>
+          )}
+
+          <iframe
+            src={meetingUrl}
+            title="Jitsi Meet"
+            className="w-full h-full relative z-10"
+            allow="camera; microphone; display-capture; autoplay"
+            onLoad={() => setLoading(false)}
+          />
         </div>
 
-        {/* Controls */}
-        <div className="bg-slate-900 p-6 flex justify-center items-center gap-6">
-           <button className="w-14 h-14 rounded-full bg-slate-700 text-white hover:bg-slate-600 flex items-center justify-center transition-colors">
-              <i className="lni lni-mic"></i>
-           </button>
-           <button className="w-14 h-14 rounded-full bg-slate-700 text-white hover:bg-slate-600 flex items-center justify-center transition-colors">
-              <i className="lni lni-video"></i>
-           </button>
-           <button 
-             onClick={onClose}
-             className="w-20 h-20 rounded-full bg-rose-600 text-white hover:bg-rose-700 flex items-center justify-center shadow-lg shadow-rose-600/30 active:scale-95 transition-all"
-           >
-              <i className="lni lni-phone text-3xl"></i>
-           </button>
-           <button className="w-14 h-14 rounded-full bg-slate-700 text-white hover:bg-slate-600 flex items-center justify-center transition-colors">
-              <i className="lni lni-files"></i>
-           </button>
+        {/* Footer Controls */}
+        <div className="p-4 bg-slate-50 dark:bg-slate-950 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
+          <div className="text-xs font-mono text-slate-400">
+            Protocolo: {roomName}
+          </div>
+          <button
+            onClick={onClose}
+            className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-6 rounded-xl transition-all shadow-lg shadow-rose-600/20 flex items-center gap-2"
+          >
+            <i className="lni lni-phone"></i>
+            Encerrar Chamada
+          </button>
         </div>
-
       </div>
     </div>
   );

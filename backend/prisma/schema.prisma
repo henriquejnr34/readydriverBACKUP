@@ -1,0 +1,127 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Tenant {
+  id        String    @id @default(uuid())
+  name      String
+  users     User[]
+  vehicles  Vehicle[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  name          String?
+  role          Role           @default(DRIVER)
+  tenantId      String
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  
+  // Gamification
+  level         Int            @default(1)
+  xp            Int            @default(0)
+  streak        Int            @default(0)
+  
+  // Relations
+  testResults   TestResult[]
+  safetyReports SafetyReport[]
+  dvirs         DVIR[]
+  trainings     UserTraining[]
+  badges        UserBadge[]
+  
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Vehicle {
+  id        String   @id @default(uuid())
+  plate     String   @unique
+  model     String
+  status    String   @default("ACTIVE") // ACTIVE, MAINTENANCE
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  dvirs     DVIR[]
+}
+
+model TestResult {
+  id        String   @id @default(uuid())
+  type      String   // PVT, KSS, etc.
+  result    Json     // Flexible storage for specific test data
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  timestamp DateTime @default(now())
+}
+
+model DVIR {
+  id        String   @id @default(uuid())
+  vehicleId String
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  odometer  Float
+  passed    Boolean
+  items     Json     // List of checked items and their status
+  timestamp DateTime @default(now())
+}
+
+model SafetyReport {
+  id          String   @id @default(uuid())
+  reason      String
+  description String?
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  timestamp   DateTime @default(now())
+}
+
+model Training {
+  id          String         @id @default(uuid())
+  title       String
+  description String
+  dueDate     DateTime?
+  users       UserTraining[]
+}
+
+model UserTraining {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  trainingId String
+  training   Training @relation(fields: [trainingId], references: [id])
+  completed  Boolean  @default(false)
+  assignedAt DateTime @default(now())
+}
+
+model Badge {
+  id          String      @id @default(uuid())
+  name        String
+  description String
+  icon        String
+  users       UserBadge[]
+}
+
+model UserBadge {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  badgeId    String
+  badge      Badge    @relation(fields: [badgeId], references: [id])
+  obtainedAt DateTime @default(now())
+
+  @@id([userId, badgeId])
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  DRIVER
+}

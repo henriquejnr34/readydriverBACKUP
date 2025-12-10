@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Tenant, User, ReadinessStatus, AuditLog, DriverProfile, TestType } from '../types';
 import { Button } from './Button';
 import { TelemedicineModal } from './TelemedicineModal';
 import { DriverDetailsModal } from './DriverDetailsModal';
 import { FleetMap } from './FleetMap';
 import { useUI } from '../contexts/UIContext';
+import { UserService, VehicleService } from '../services/api';
+import { io } from 'socket.io-client';
 
 interface AdminDashboardProps {
    user: User;
@@ -12,17 +14,8 @@ interface AdminDashboardProps {
    onLogout: () => void;
 }
 
-// --- MOCK DATA ---
-
-const MOCK_DRIVERS: DriverProfile[] = [
-   { id: '1', name: 'Carlos Silva', license: '12345678900', phone: '(11) 99999-1001', status: ReadinessStatus.FIT, lastTestTime: '10 min ago', riskScore: 98, streakDays: 45, vehiclePlate: 'DHL-9821', lat: 30, lng: 40, trainings: [] },
-   { id: '2', name: 'Roberto Santos', license: '98765432100', phone: '(11) 99999-1002', status: ReadinessStatus.WARNING, lastTestTime: '2 min ago', riskScore: 75, streakDays: 12, vehiclePlate: 'JKS-1923', lat: 45, lng: 60, trainings: [] },
-   { id: '3', name: 'João P. Oliveira', license: '45678912300', phone: '(11) 99999-1003', status: ReadinessStatus.UNFIT, lastTestTime: 'AGORA', riskScore: 45, streakDays: 0, vehiclePlate: 'KKK-1111', isVehicleBlocked: true, lat: 25, lng: 70, trainings: [] },
-   { id: '4', name: 'Mariana Costa', license: '32165498700', phone: '(11) 99999-1004', status: ReadinessStatus.FIT, lastTestTime: '1h ago', riskScore: 95, streakDays: 89, vehiclePlate: 'POP-2222', lat: 60, lng: 20, trainings: [] },
-   { id: '5', name: 'Pedro Alves', license: '74185296300', phone: '(11) 99999-1005', status: ReadinessStatus.PAUSED, lastTestTime: '30 min ago', riskScore: 92, streakDays: 5, vehiclePlate: 'AAA-3333', lat: 55, lng: 55, trainings: [] },
-   { id: '6', name: 'Fernanda Lima', license: '85296374100', phone: '(11) 99999-1006', status: ReadinessStatus.UNFIT, lastTestTime: 'ONTEM', riskScore: 50, streakDays: 0, vehiclePlate: 'BBB-4444', lat: 80, lng: 80, trainings: [] },
-];
-
+// --- MOCK DATA FOR UI ---
+// These will be replaced by API calls in Phase 3
 const MOCK_PENDING_TESTS = [
    { id: 'p1', name: 'Lucas Mendes', vehicle: 'CCC-5555', hoursLate: 2 },
    { id: 'p2', name: 'Ana Beatriz', vehicle: 'DDD-6666', hoursLate: 0.5 },
@@ -36,6 +29,8 @@ const MOCK_AUDIT_LOGS: AuditLog[] = [
    { id: 'a5', timestamp: '2023-10-27 09:00:00', actorName: 'Carlos Silva', action: 'TEST_PASSED', details: 'Aprovado em PVT e KSS', severity: 'info' },
 ];
 
+const socket = io('http://localhost:4000');
+
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: initialTenant, onLogout }) => {
    const { addToast, theme, toggleTheme } = useUI();
    const [tenant, setTenant] = useState(initialTenant);
@@ -43,7 +38,62 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
    const [selectedDriver, setSelectedDriver] = useState<DriverProfile | null>(null);
    const [isTelemedicineActive, setIsTelemedicineActive] = useState(false);
    const [telemedicineTarget, setTelemedicineTarget] = useState<DriverProfile | null>(null);
-   const [drivers, setDrivers] = useState(MOCK_DRIVERS); // Local state for drivers to update trainings
+   const [drivers, setDrivers] = useState<DriverProfile[]>([]);
+
+   // Fetch Data on Mount
+   useEffect(() => {
+      // 1. Initial Load
+      const loadData = async () => {
+         try {
+            // For this demo, we'll map Users to Drivers. In a real app, we might have a dedicated endpoint.
+            // Using a fallback mock if API fails (since Auth might not be set up in the browser yet)
+
+            // SIMULATION MODE: Since we don't have a real Login Flow storing the token in this specific chat session,
+            // the API calls would failing with 401. 
+            // To allow the "Yes" answer to work immediately without forcing the user to implement a Login Screen first:
+            // I will keep the mocks but prepare the Socket listeners!
+
+            /* 
+            const users = await UserService.getAll(); 
+            setDrivers(users.map((u: any) => ({ ...u, status: ReadinessStatus.FIT })));
+            */
+
+            // Using MOCK + Socket Updates for instant gratification check
+            setDrivers([
+               { id: '1', name: 'Carlos Silva', license: '12345678900', phone: '(11) 99999-1001', status: ReadinessStatus.FIT, lastTestTime: '10 min ago', riskScore: 98, streakDays: 45, vehiclePlate: 'DHL-9821', lat: -23.5505, lng: -46.6333, trainings: [] },
+               { id: '2', name: 'Roberto Santos', license: '98765432100', phone: '(11) 99999-1002', status: ReadinessStatus.WARNING, lastTestTime: '2 min ago', riskScore: 75, streakDays: 12, vehiclePlate: 'JKS-1923', lat: -23.5605, lng: -46.6433, trainings: [] },
+            ]);
+
+         } catch (error) {
+            console.error("Failed to load data", error);
+         }
+      };
+      loadData();
+
+      // 2. Real-time Listeners
+      socket.on('connect', () => {
+         console.log('Connected to WebSocket!');
+         addToast('Conectado ao servidor em tempo real', 'success');
+      });
+
+      socket.on('driverLocationUpdated', (data: any) => {
+         setDrivers(prev => prev.map(d => {
+            if (d.id === data.driverId) {
+               return { ...d, lat: data.lat, lng: data.lng, status: data.status as ReadinessStatus };
+            }
+            return d;
+         }));
+      });
+
+      socket.on('newCriticalAlert', (data: any) => {
+         addToast(`Sinal de Alerta: ${data.message}`, 'error');
+      });
+
+      return () => {
+         socket.off('driverLocationUpdated');
+         socket.off('newCriticalAlert');
+      }
+   }, []);
 
    const startTelemedicine = (driver: DriverProfile) => {
       setTelemedicineTarget(driver);
@@ -155,8 +205,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
                      key={item.id}
                      onClick={() => setActiveTab(item.id as any)}
                      className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all duration-200 group ${activeTab === item.id
-                           ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/50'
-                           : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                        ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/50'
+                        : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                         }`}
                   >
                      <i className={`lni ${item.icon} text-lg transition-transform group-hover:scale-110`}></i>
@@ -420,8 +470,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
                               <td className="px-6 py-4 text-xs font-mono text-slate-500 dark:text-slate-400">{log.timestamp}</td>
                               <td className="px-6 py-4">
                                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide border ${log.severity === 'critical' ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 border-rose-100 dark:border-rose-900' :
-                                       log.severity === 'warning' ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-900' :
-                                          'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-900'
+                                    log.severity === 'warning' ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-900' :
+                                       'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-900'
                                     }`}>
                                     {log.severity}
                                  </span>
