@@ -134,8 +134,17 @@ export const FaceIDModal: React.FC<FaceIDModalProps> = ({ currentUser, onSuccess
             autoPlay
             muted
             playsInline
-            className={`w-full h-full object-cover transform transition-all duration-500 ${status === 'success' ? 'scale-110 blur-sm' : 'scale-100'}`}
+            className={`w-full h-full object-cover transform transition-all duration-500 scale-x-[-1] ${status === 'success' ? 'scale-110 blur-sm' : ''}`}
           />
+
+          {/* Face Guide Overlay */}
+          <div className="absolute inset-0 pointer-events-none opacity-50">
+            <svg viewBox="0 0 100 100" className="w-full h-full stroke-emerald-500/50 stroke-[0.5] fill-none">
+              <path d="M 30 20 Q 50 10 70 20 Q 90 40 70 80 Q 50 90 30 80 Q 10 40 30 20" />
+            </svg>
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-0.5 h-4 bg-emerald-500/50"></div>
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-0.5 h-4 bg-emerald-500/50"></div>
+          </div>
 
           {status === 'loading' && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/50">
@@ -158,8 +167,8 @@ export const FaceIDModal: React.FC<FaceIDModalProps> = ({ currentUser, onSuccess
 
         <div className="h-16 flex flex-col items-center justify-center">
           <p className={`text-center font-bold text-lg transition-colors duration-300 ${status === 'success' ? 'text-emerald-400' :
-              status === 'error' ? 'text-rose-400' :
-                status === 'registering' ? 'text-blue-400' : 'text-slate-300'
+            status === 'error' ? 'text-rose-400' :
+              status === 'registering' ? 'text-blue-400' : 'text-slate-300'
             }`}>
             {msg}
           </p>

@@ -23,8 +23,9 @@ export const CTTTest: React.FC<Props> = ({ onComplete, onCancel }) => {
     difficultyRef.current = 1.0;
     startTimeRef.current = performance.now();
 
-    // Initial random push
-    velocityRef.current = (Math.random() - 0.5) * 2;
+    // Initial gentle push or center start
+    velocityRef.current = 0;
+    setBallPos(0);
     loop();
   };
 
