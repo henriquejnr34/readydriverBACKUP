@@ -1,96 +1,181 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Button } from './Button';
+import { faceService } from '../services/faceService';
+import { User } from '../types';
 
 interface FaceIDModalProps {
+  currentUser: User | null;
   onSuccess: () => void;
   onCancel: () => void;
 }
 
-export const FaceIDModal: React.FC<FaceIDModalProps> = ({ onSuccess, onCancel }) => {
+export const FaceIDModal: React.FC<FaceIDModalProps> = ({ currentUser, onSuccess, onCancel }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [status, setStatus] = useState<'scanning' | 'success' | 'error'>('scanning');
-  const [msg, setMsg] = useState('Centralize o rosto...');
+  const [status, setStatus] = useState<'loading' | 'scanning' | 'registering' | 'verifying' | 'success' | 'error' | 'spoof'>('loading');
+  const [msg, setMsg] = useState('Conectando ao servidor seguro...');
+  const [debugInfo, setDebugInfo] = useState('');
+  const streamRef = useRef<MediaStream | null>(null);
+  const processingRef = useRef(false);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const attemptCount = useRef(0);
 
   useEffect(() => {
-    let stream: MediaStream | null = null;
-
-    const startCamera = async () => {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-        
-        // Simular processo de validação
-        setTimeout(() => setMsg("Verificando vivacidade..."), 1500);
-        setTimeout(() => setMsg("Validando biometria..."), 3000);
-        setTimeout(() => {
-            setStatus('success');
-            setMsg("Identidade Confirmada");
-            // Auto close after success
-            setTimeout(() => {
-                stream?.getTracks().forEach(track => track.stop());
-                onSuccess();
-            }, 1000);
-        }, 4500);
-
-      } catch (err) {
-        console.error("Camera error:", err);
-        setStatus('error');
-        setMsg("Erro ao acessar câmera. Verifique permissões.");
-      }
-    };
-
     startCamera();
-
     return () => {
-      if (stream) stream.getTracks().forEach(track => track.stop());
+      stopCamera();
+      if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [onSuccess]);
+  }, []);
+
+  const startCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 480, height: 480 } });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.onloadedmetadata = () => {
+          setStatus('scanning');
+          setMsg('Posicione o rosto para validação');
+          // Allow camera to stabilize before starting scan
+          setTimeout(startScanning, 1000);
+        };
+      }
+    } catch (err) {
+      console.error(err);
+      setStatus('error');
+      setMsg('Erro ao acessar câmera.');
+    }
+  };
+
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(t => t.stop());
+      streamRef.current = null;
+    }
+  };
+
+  const captureFrame = async (): Promise<Blob | null> => {
+    if (!videoRef.current) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = videoRef.current.videoWidth;
+    canvas.height = videoRef.current.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.drawImage(videoRef.current, 0, 0);
+    return new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+  };
+
+  const startScanning = () => {
+    intervalRef.current = setInterval(async () => {
+      if (processingRef.current || !currentUser || status === 'success') return;
+
+      processingRef.current = true;
+
+      try {
+        const blob = await captureFrame();
+        if (!blob) {
+          processingRef.current = false;
+          return;
+        }
+
+        // Current Strategy: Attempt Verify.
+        setStatus('verifying');
+        const result = await faceService.verifyFace(currentUser.id, blob);
+
+        if (result.match) {
+          setStatus('success');
+          setMsg(result.message);
+          if (intervalRef.current) clearInterval(intervalRef.current);
+          setTimeout(onSuccess, 1000);
+        } else {
+          // If it failed because "No biometric registered", we should register.
+          if (result.message.includes('Nenhuma biometria') || result.message.includes('No user found')) {
+            setStatus('registering');
+            setMsg("Cadastrando sua biometria...");
+            const regResult = await faceService.registerFace(currentUser.id, blob);
+            if (regResult.success) {
+              setStatus('success');
+              setMsg("Cadastro realizado com sucesso!");
+              if (intervalRef.current) clearInterval(intervalRef.current);
+              setTimeout(onSuccess, 1000);
+            } else {
+              setMsg("Falha ao cadastrar. Tente novamente.");
+            }
+          } else {
+            // Just a mismatch or bad frame
+            setStatus('scanning');
+            setMsg("Rosto não reconhecido. Tente novamente.");
+            setDebugInfo(`Info: ${result.message}`);
+            attemptCount.current++;
+          }
+        }
+
+      } catch (e) {
+        console.error(e);
+        setStatus('error');
+      } finally {
+        processingRef.current = false;
+      }
+    }, 2000); // Check every 2s (server roundtrip is slower)
+  };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900 flex flex-col items-center justify-center p-6">
-      <div className="w-full max-w-md bg-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col items-center">
-        <h2 className="text-xl font-bold text-white mb-6">Validação de Identidade</h2>
-        
-        <div className="relative w-64 h-64 rounded-full overflow-hidden border-4 border-slate-700 bg-black mb-6">
-            <video 
-                ref={videoRef} 
-                autoPlay 
-                muted 
-                playsInline 
-                className={`w-full h-full object-cover ${status === 'scanning' ? 'opacity-80' : 'opacity-100'}`}
-            />
-            
-            {/* Overlay Scanner Animation */}
-            {status === 'scanning' && (
-                <div className="absolute inset-0 border-4 border-emerald-500/50 rounded-full animate-pulse">
-                    <div className="w-full h-1 bg-emerald-400 absolute top-0 animate-[scan_2s_ease-in-out_infinite]"></div>
-                </div>
-            )}
+    <div className="fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-sm flex flex-col items-center justify-center p-6 animate-in fade-in duration-300">
+      <div className="w-full max-w-md bg-slate-800 rounded-3xl p-8 shadow-2xl flex flex-col items-center border border-slate-700">
+        <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
+          <i className="lni lni-protection text-emerald-500"></i>
+          Validação Segura (Cloud)
+        </h2>
 
-            {status === 'success' && (
-                <div className="absolute inset-0 bg-emerald-500/20 flex items-center justify-center">
-                    <i className="lni lni-checkmark-circle text-6xl text-emerald-400"></i>
-                </div>
-            )}
+        <div className="relative w-64 h-64 rounded-full overflow-hidden border-4 border-slate-900 shadow-inner bg-black mb-8 group">
+          <video
+            ref={videoRef}
+            autoPlay
+            muted
+            playsInline
+            className={`w-full h-full object-cover transform transition-all duration-500 ${status === 'success' ? 'scale-110 blur-sm' : 'scale-100'}`}
+          />
+
+          {status === 'loading' && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+              <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-emerald-500"></div>
+            </div>
+          )}
+
+          {(status === 'scanning' || status === 'verifying' || status === 'registering') && (
+            <div className="absolute inset-0 border-4 border-emerald-500/30 rounded-full">
+              <div className="w-full h-1 bg-emerald-400/80 absolute top-0 shadow-[0_0_15px_rgba(52,211,153,0.8)] animate-[scan_2s_ease-in-out_infinite]"></div>
+            </div>
+          )}
+
+          {status === 'success' && (
+            <div className="absolute inset-0 flex items-center justify-center bg-emerald-500/80 animate-in zoom-in duration-300">
+              <i className="lni lni-checkmark text-6xl text-white font-bold"></i>
+            </div>
+          )}
         </div>
 
-        <p className={`text-center font-mono font-bold mb-8 ${
-            status === 'success' ? 'text-emerald-400' : 
-            status === 'error' ? 'text-rose-400' : 'text-slate-300'
-        }`}>
+        <div className="h-16 flex flex-col items-center justify-center">
+          <p className={`text-center font-bold text-lg transition-colors duration-300 ${status === 'success' ? 'text-emerald-400' :
+              status === 'error' ? 'text-rose-400' :
+                status === 'registering' ? 'text-blue-400' : 'text-slate-300'
+            }`}>
             {msg}
-        </p>
+          </p>
+          <p className="text-xs text-slate-500 font-mono mt-1">{debugInfo}</p>
+        </div>
 
-        <Button variant="ghost" onClick={onCancel}>Cancelar</Button>
+        <div className="mt-4">
+          <Button variant="ghost" onClick={onCancel} className="text-slate-400 hover:text-white">
+            Cancelar Validação
+          </Button>
+        </div>
       </div>
 
       <style>{`
         @keyframes scan {
             0% { top: 0; opacity: 0; }
-            10% { opacity: 1; }
-            90% { opacity: 1; }
             100% { top: 100%; opacity: 0; }
         }
       `}</style>

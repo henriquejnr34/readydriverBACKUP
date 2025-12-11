@@ -8,9 +8,10 @@ import { TestResultsModule } from './test-results/test-results.module';
 import { CallLogsModule } from './call-logs/call-logs.module';
 import { VehiclesModule } from './vehicles/vehicles.module';
 import { FleetGateway } from './fleet.gateway';
+import { BiometricsModule } from './biometrics/biometrics.module';
 
 @Module({
-    imports: [UsersModule, AuthModule, VehiclesModule, TestResultsModule, CallLogsModule],
+    imports: [UsersModule, AuthModule, VehiclesModule, TestResultsModule, CallLogsModule, BiometricsModule],
     controllers: [AppController],
     providers: [AppService, PrismaService, FleetGateway],
 })

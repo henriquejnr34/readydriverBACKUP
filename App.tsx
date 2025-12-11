@@ -341,7 +341,13 @@ const App: React.FC = () => {
   if (currentUser.role === 'MANAGER' || currentUser.role === 'ADMIN') return <AdminDashboard user={currentUser} tenant={currentTenant} onLogout={handleLogout} />;
 
   // Modal Views
-  if (view === 'face-id') return <FaceIDModal onSuccess={handleFaceSuccess} onCancel={() => setView('dashboard')} />;
+  if (view === 'face-id') return (
+    <FaceIDModal
+      currentUser={currentUser}
+      onSuccess={handleFaceSuccess}
+      onCancel={() => setView('dashboard')}
+    />
+  );
   if (view === 'dvir') return <DVIRChecklist onComplete={handleDVIRComplete} onCancel={() => setView('dashboard')} />;
 
   if (activeTest) {
