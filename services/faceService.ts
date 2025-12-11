@@ -8,6 +8,15 @@ class FaceService {
         if (this.modelsLoaded) return;
         try {
             const MODEL_URL = '/models_v3';
+
+            // DEBUG: Check if we can fetch the large shard correctly
+            const shardTest = await fetch(`${MODEL_URL}/face_recognition_model-shard1`);
+            const blob = await shardTest.blob();
+            console.log(`[DEBUG] Shard1 Size: ${blob.size} bytes`);
+            if (blob.size < 4000000) {
+                throw new Error(`Shard truncated! Got ${blob.size}, expected ~4.1MB`);
+            }
+
             await Promise.all([
                 faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
                 faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
@@ -39,7 +48,7 @@ class FaceService {
                 const storedDescriptor = new Float32Array(Object.values(JSON.parse(localDescriptorStr)));
                 const img = await this.blobToImage(imageBlob);
 
-                const detection = await faceapi.detectSingleFace(img).withFaceLandmarks().withFaceDescriptor();
+                const detection = await faceapi.detectSingleFace(img, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
 
                 if (detection) {
                     const distance = faceapi.euclideanDistance(storedDescriptor, detection.descriptor);
@@ -113,7 +122,7 @@ class FaceService {
     private async cacheLocalFace(userId: string, imageBlob: Blob) {
         try {
             const img = await this.blobToImage(imageBlob);
-            const detection = await faceapi.detectSingleFace(img).withFaceLandmarks().withFaceDescriptor();
+            const detection = await faceapi.detectSingleFace(img, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
             if (detection) {
                 localStorage.setItem(`face_${userId}`, JSON.stringify(detection.descriptor));
                 console.log("Face cached locally for offline speed.");

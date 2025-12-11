@@ -29,7 +29,8 @@ export class BiometricsService implements OnModuleInit {
             const modelPath = path.join(process.cwd(), 'models');
             this.logger.log(`Loading FaceAPI models from ${modelPath}...`);
 
-            await faceapi.nets.ssdMobilenetv1.loadFromDisk(modelPath);
+            // Cast to any to bypass TS error
+            await (faceapi.nets as any).tinyFaceDetector.loadFromDisk(modelPath);
             await faceapi.nets.faceLandmark68Net.loadFromDisk(modelPath);
             await faceapi.nets.faceRecognitionNet.loadFromDisk(modelPath);
 
@@ -68,8 +69,8 @@ export class BiometricsService implements OnModuleInit {
 
         try {
             const img = await loadImage(imageBuffer);
-            // Detect
-            const detection = await faceapi.detectSingleFace(img as any).withFaceLandmarks().withFaceDescriptor();
+            // Detect using TinyFaceDetector (fully casted)
+            const detection = await (faceapi.detectSingleFace as any)(img as any, new (faceapi as any).TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
 
             if (!detection) {
                 return { success: false, message: 'Nenhum rosto detectado na imagem.' };
@@ -77,7 +78,6 @@ export class BiometricsService implements OnModuleInit {
 
             const descriptor = Array.from(detection.descriptor) as number[];
 
-            // Save to DB
             // Save to DB
             await this.prisma.user.update({
                 where: { id: userId },
@@ -104,7 +104,7 @@ export class BiometricsService implements OnModuleInit {
 
         try {
             const img = await loadImage(imageBuffer);
-            const detection = await faceapi.detectSingleFace(img as any).withFaceLandmarks().withFaceDescriptor();
+            const detection = await (faceapi.detectSingleFace as any)(img as any, new (faceapi as any).TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
 
             if (!detection) {
                 return { match: false, message: 'Nenhum rosto detectado.' };
