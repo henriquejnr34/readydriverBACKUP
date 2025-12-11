@@ -197,21 +197,33 @@ const App: React.FC = () => {
   };
 
   const handleDVIRComplete = (result: DVIRResult) => {
-    handleTestComplete(result);
-    setJourneyStarted(true);
-    setView('dashboard');
+    handleTestComplete(result, false);
+
+    // Logic Correction 1: Block Journey on DVIR Failure
     if (result.passed) {
+      setJourneyStarted(true);
       addToast('Veículo liberado para operação.', 'success');
     } else {
-      addToast('Veículo com restrições.', 'warning');
+      setJourneyStarted(false);
+      addToast('Veículo BLOQUEADO por segurança. Contacte o gestor.', 'error');
     }
+    setView('dashboard');
+  };
+
+  const handleEndJourney = () => {
+    // Logic 2: End Journey Button
+    setJourneyStarted(false);
+    setStatus(ReadinessStatus.FIT);
+    setActiveTest(null);
+    setLastTestResult(null);
+    addToast('Jornada encerrada com sucesso.', 'success');
   };
 
   const startTest = (type: TestType) => {
     setActiveTest(type);
   };
 
-  const handleTestComplete = async (result: AnyTestResult) => {
+  const handleTestComplete = async (result: AnyTestResult, showAnalysis = true) => {
     if (currentUser && currentTenant) {
       result.driverId = currentUser.id;
       result.tenantId = currentTenant.id;
@@ -237,13 +249,17 @@ const App: React.FC = () => {
     setHistory(prev => [...prev, result]);
     setActiveTest(null);
 
-    setView('analysis');
-    setIsAnalyzing(true);
-
     // Local Analysis
     const analysis = AnalysisService.analyzeFatigue(result);
     setCurrentAnalysis(analysis);
     setIsAnalyzing(false);
+
+    if (showAnalysis) {
+      setView('analysis');
+      setIsAnalyzing(true);
+      // Recalculate execution time or just simulate
+      setTimeout(() => setIsAnalyzing(false), 500);
+    }
 
     // Status State Machine
     if (analysis.fatigueLevel === 'Alto' || analysis.fatigueLevel === 'Crítico') {
@@ -499,14 +515,22 @@ const App: React.FC = () => {
               <Button onClick={initiateJourney} className="mt-2 !bg-white !text-slate-900 !py-4 !text-sm !font-black !shadow-lg hover:!scale-[1.02] transition-transform">
                 <i className="lni lni-rocket mr-2"></i> INICIAR JORNADA
               </Button>
-            ) : status === ReadinessStatus.FIT ? (
-              <Button onClick={() => setShowQRCode(true)} className="mt-2 !bg-white/20 !backdrop-blur-md !border-2 !border-white/50 !text-white !py-4 !text-sm !font-black hover:!bg-white/30">
-                <i className="lni lni-qr-code mr-2"></i> PASSE DIGITAL
-              </Button>
             ) : (
-              <div className="bg-black/20 rounded-xl p-3 flex items-center gap-3 backdrop-blur-md">
-                <i className="lni lni-eye text-xl"></i>
-                <p className="text-xs font-bold opacity-90">Monitoramento Ativo: Mantenha o foco.</p>
+              <div className="flex flex-col gap-2 mt-4">
+                <div className="bg-black/20 rounded-xl p-3 flex items-center gap-3 backdrop-blur-md">
+                  <i className="lni lni-eye text-xl"></i>
+                  <p className="text-xs font-bold opacity-90">Monitoramento Ativo: Mantenha o foco.</p>
+                </div>
+
+                {status === ReadinessStatus.FIT && (
+                  <Button onClick={() => setShowQRCode(true)} className="!bg-white/20 !backdrop-blur-md !border-2 !border-white/50 !text-white !py-3 !text-xs !font-black hover:!bg-white/30">
+                    <i className="lni lni-qr-code mr-2"></i> PASSE DIGITAL
+                  </Button>
+                )}
+
+                <Button onClick={handleEndJourney} className="!bg-rose-500/80 !backdrop-blur-md !border-2 !border-rose-400 !text-white !py-3 !text-xs !font-black hover:!bg-rose-600/90 shadow-lg">
+                  <i className="lni lni-power-switch mr-2"></i> ENCERRAR JORNADA
+                </Button>
               </div>
             )}
           </div>
