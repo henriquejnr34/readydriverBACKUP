@@ -30,34 +30,33 @@ class FaceService {
         });
     }
 
-    async verifyFace(userId: string, imageBlob: Blob): Promise<{ match: boolean; message: string }> {
-        // 1. Try Local Verification First (Fast & Offline)
-        if (this.modelsLoaded) {
-            try {
-                const localDescriptorStr = localStorage.getItem(`face_${userId}`);
-                if (localDescriptorStr) {
-                    const storedDescriptor = new Float32Array(Object.values(JSON.parse(localDescriptorStr)));
-                    const img = await this.blobToImage(imageBlob);
+    async verifyLocal(userId: string, imageBlob: Blob): Promise<{ match: boolean; message: string } | null> {
+        if (!this.modelsLoaded) return null;
 
-                    const detection = await faceapi.detectSingleFace(img).withFaceLandmarks().withFaceDescriptor();
+        try {
+            const localDescriptorStr = localStorage.getItem(`face_${userId}`);
+            if (localDescriptorStr) {
+                const storedDescriptor = new Float32Array(Object.values(JSON.parse(localDescriptorStr)));
+                const img = await this.blobToImage(imageBlob);
 
-                    if (detection) {
-                        const distance = faceapi.euclideanDistance(storedDescriptor, detection.descriptor);
-                        console.log(`Local Face Distance: ${distance}`);
+                const detection = await faceapi.detectSingleFace(img).withFaceLandmarks().withFaceDescriptor();
 
-                        // Threshold: 0.6 is standard, 0.45 is strict
-                        if (distance < 0.5) {
-                            return { match: true, message: 'Validado Localmente (Rápido)!' };
-                        }
+                if (detection) {
+                    const distance = faceapi.euclideanDistance(storedDescriptor, detection.descriptor);
+                    console.log(`Local Face Distance: ${distance}`);
+
+                    if (distance < 0.5) {
+                        return { match: true, message: '⚡ Identidade Confirmada Offline' };
                     }
                 }
-            } catch (localErr) {
-                console.warn("Local verification failed, falling back to cloud:", localErr);
             }
+        } catch (localErr) {
+            console.warn("Local verification failed", localErr);
         }
+        return { match: false, message: 'Falha na validação local' };
+    }
 
-        // 2. Fallback to Cloud (Slower, Authoritative)
-        console.log("Falling back to Cloud Verification...");
+    async verifyCloud(userId: string, imageBlob: Blob): Promise<{ match: boolean; message: string }> {
         const formData = new FormData();
         formData.append('userId', userId);
         formData.append('image', imageBlob, 'verify.jpg');
@@ -67,9 +66,9 @@ class FaceService {
                 headers: { 'Content-Type': 'multipart/form-data' }
             });
 
-            // 3. If Cloud accepts, cache this face locally for next time
             if (response.data.match && this.modelsLoaded) {
                 this.cacheLocalFace(userId, imageBlob);
+                return { ...response.data, message: '☁️ Identidade Confirmada na Nuvem' };
             }
 
             return response.data;
@@ -77,6 +76,15 @@ class FaceService {
             console.error("Biometrics API Error:", error);
             return { match: false, message: 'Erro de conexão/validação.' };
         }
+    }
+
+    // Keep strict legacy method if needed, or remove it. 
+    // Ideally we shouldn't use it if we are using explicit calls.
+    // But for safety:
+    async verifyFace(userId: string, imageBlob: Blob): Promise<{ match: boolean; message: string }> {
+        const local = await this.verifyLocal(userId, imageBlob);
+        if (local && local.match) return local;
+        return this.verifyCloud(userId, imageBlob);
     }
 
     async registerFace(userId: string, imageBlob: Blob): Promise<{ success: boolean; message: string }> {
