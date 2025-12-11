@@ -586,7 +586,7 @@ const App: React.FC = () => {
           </div>
 
           <iframe
-            src={`https://meet.jit.si/ReadyDriver-Call-${incomingCall.callId}#userInfo.displayName="${encodeURIComponent(currentUser?.name || 'Motorista')}"&config.prejoinPageEnabled=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false&config.disableDeepLinking=true`}
+            src={`https://meet.jit.si/ReadyDriver-Call-${incomingCall.callId}#userInfo.displayName="${encodeURIComponent(currentUser?.name || 'Motorista')}"&config.prejoinPageEnabled=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false&config.disableDeepLinking=true&config.skipMeetingSetup=true`}
             className="w-full h-full border-0"
             allow="camera; microphone; display-capture; autoplay"
           />
