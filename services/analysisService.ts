@@ -54,6 +54,32 @@ export const AnalysisService = {
             }
         }
 
+        // 4. CTT (Tracking) Analysis
+        if (result.testType === TestType.CTT) {
+            const data = result as any;
+            // Short duration means they lost control quickly
+            if (data.duration < 10) {
+                score += 60;
+                detailsArr.push("Falha crítica no teste de rastreamento motor.");
+            } else if (data.duration < 20) {
+                score += 30;
+                detailsArr.push("Dificuldade em manter rastreamento estável.");
+            }
+        }
+
+        // 5. Divided Attention Analysis
+        if (result.testType === TestType.DIVIDED) {
+            const data = result as any;
+            if (data.mathAccuracy < 50) {
+                score += 40;
+                detailsArr.push("Erro grave na contagem mental (atenção dividida falhou).");
+            }
+            if (data.reactionTime > 1000) {
+                score += 20;
+                detailsArr.push("Reação lenta a estímulos visuais.");
+            }
+        }
+
         // 3. Circadian Rhythm (Time of Day)
         const currentHour = new Date().getHours();
         if (currentHour >= 2 && currentHour <= 5) {
