@@ -137,7 +137,7 @@ export const FaceIDModal: React.FC<FaceIDModalProps> = ({ currentUser, onSuccess
       } finally {
         processingRef.current = false;
       }
-    }, 2000); // Check every 2s (server roundtrip is slower)
+    }, 3000); // Check every 3s to save resources
   };
 
   return (
