@@ -20,6 +20,16 @@ export const FaceIDModal: React.FC<FaceIDModalProps> = ({ currentUser, onSuccess
   const attemptCount = useRef(0);
 
   useEffect(() => {
+    if (videoRef.current) {
+      if (status === 'verifying' || status === 'registering') {
+        videoRef.current.pause();
+      } else if ((status === 'scanning' || status === 'error') && videoRef.current.paused) {
+        videoRef.current.play().catch(() => { });
+      }
+    }
+  }, [status]);
+
+  useEffect(() => {
     const init = async () => {
       await faceService.loadModels();
       startCamera();
