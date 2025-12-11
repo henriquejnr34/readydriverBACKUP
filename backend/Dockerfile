@@ -6,7 +6,7 @@ COPY package*.json ./
 COPY prisma ./prisma/
 
 
-RUN apk add --no-cache openssl
+RUN apk add --no-cache openssl build-base g++ cairo-dev jpeg-dev pango-dev giflib-dev
 RUN npm ci --legacy-peer-deps
 
 COPY . .

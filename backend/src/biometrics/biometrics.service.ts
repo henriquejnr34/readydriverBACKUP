@@ -87,7 +87,7 @@ export class BiometricsService implements OnModuleInit {
                 return { success: false, message: 'Nenhum rosto detectado na imagem.' };
             }
 
-            const descriptor = Array.from(detection.descriptor);
+            const descriptor = Array.from(detection.descriptor) as number[];
 
             // Save to DB
             this.saveFaceProfile({

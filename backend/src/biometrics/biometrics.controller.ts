@@ -2,6 +2,7 @@
 import { Controller, Post, Body, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { BiometricsService } from './biometrics.service';
+import 'multer'; // Ensure multer types are loaded
 
 @Controller('biometrics')
 export class BiometricsController {
