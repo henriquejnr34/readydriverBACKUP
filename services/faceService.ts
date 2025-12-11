@@ -1,5 +1,6 @@
 import * as faceapi from 'face-api.js';
 import api from './api';
+import { TINY_MANIFEST, TINY_SHARD_BASE64 } from './tinyModelBundled';
 
 class FaceService {
     private modelsLoaded = false;
@@ -12,29 +13,41 @@ class FaceService {
         this.loadingPromise = (async () => {
             try {
                 const MODEL_URL = '/models_v3';
-                console.log("Starting model load from:", MODEL_URL);
+                console.log("Starting model load (Hybrid: Bundle + Network)...");
 
-                // DEBUG: Check tiny model size
-                try {
-                    const params = await fetch(`${MODEL_URL}/tiny_face_detector_model-shard1`);
-                    const blob = await params.blob();
-                    console.log(`[DEBUG] Tiny Shard Size: ${blob.size} bytes`);
-                } catch (err) {
-                    console.warn("Failed to fetch tiny shard for debug:", err);
+                // 1. Load TinyFaceDetector from Bundled Base64 (Android Fix)
+                // Decode Base64 to ArrayBuffer
+                const binaryString = window.atob(TINY_SHARD_BASE64);
+                const len = binaryString.length;
+                const bytes = new Uint8Array(len);
+                for (let i = 0; i < len; i++) {
+                    bytes[i] = binaryString.charCodeAt(i);
                 }
 
-                await Promise.all([
-                    // Load TinyFaceDetector (internally uses tinyYolov2 architecture but with correct filename)
-                    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+                // Create IOHandler
+                const processedManifest = {
+                    ...TINY_MANIFEST[0],
+                    paths: ['tiny_face_detector_model-shard1'] // Virtual path, unused by manual loader usually
+                } as any; /* Manifest defines weights array */
 
+                // We load weights manually
+                const weightMap = await faceapi.tf.io.decodeWeights(bytes.buffer, processedManifest.weights);
+
+                // Manually inject weights into the net
+                await faceapi.nets.tinyFaceDetector.loadFromWeightMap(weightMap);
+                console.log("TinyFaceDetector loaded from bundle!");
+
+                // 2. Load others from Network (Large models)
+                await Promise.all([
                     faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
                     faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
                 ]);
+
                 this.modelsLoaded = true;
-                console.log("Local Faith-API Models Loaded (Tiny + YoloV2)");
+                console.log("All FaceAPI Models Loaded");
             } catch (e) {
                 console.error("Failed to load local models:", e);
-                this.loadingPromise = null; // Allow retry
+                this.loadingPromise = null;
             }
         })();
 
