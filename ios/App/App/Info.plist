@@ -47,5 +47,9 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+    <key>NSCameraUsageDescription</key>
+    <string>ReadyDriver precisa de acesso à câmera para videochamadas com a gestão.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>ReadyDriver precisa de acesso ao microfone para videochamadas com a gestão.</string>
 </dict>
 </plist>

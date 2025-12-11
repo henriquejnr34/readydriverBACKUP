@@ -57,6 +57,13 @@ const App: React.FC = () => {
   const [incomingCall, setIncomingCall] = useState<{ callId: string, driverId: string, managerId: string } | null>(null);
 
   // Initialize Data
+  // Ref to track current user without triggering re-renders in effect
+  const currentUserRef = React.useRef<User | null>(null);
+
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
+
   // Initialize Data
   useEffect(() => {
     setPendingSync(offlineService.getPendingCount());
@@ -81,7 +88,8 @@ const App: React.FC = () => {
     // 3. Listen for Incoming Calls
     newSocket.on('incomingCall', (data: { callId: string, driverId: string, managerId: string }) => {
       // Only show if it matches current driver
-      if (currentUser && data.driverId === currentUser.id) {
+      const user = currentUserRef.current;
+      if (user && data.driverId === user.id) {
         addToast('📞 CHAMADA DE VÍDEO CHEGANDO...', 'warning');
         setIncomingCall(data);
       }
