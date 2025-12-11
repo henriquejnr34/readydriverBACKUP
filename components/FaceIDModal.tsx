@@ -20,7 +20,11 @@ export const FaceIDModal: React.FC<FaceIDModalProps> = ({ currentUser, onSuccess
   const attemptCount = useRef(0);
 
   useEffect(() => {
-    startCamera();
+    const init = async () => {
+      await faceService.loadModels();
+      startCamera();
+    };
+    init();
     return () => {
       stopCamera();
       if (intervalRef.current) clearInterval(intervalRef.current);
