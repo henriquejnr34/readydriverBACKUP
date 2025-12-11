@@ -24,9 +24,8 @@ class FaceService {
                 }
 
                 await Promise.all([
-                    // Load BOTH to be safe with older versions
+                    // Load TinyFaceDetector (internally uses tinyYolov2 architecture but with correct filename)
                     faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-                    faceapi.nets.tinyYolov2.loadFromUri(MODEL_URL),
 
                     faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
                     faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
