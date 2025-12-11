@@ -7,7 +7,7 @@ class FaceService {
     async loadModels() {
         if (this.modelsLoaded) return;
         try {
-            const MODEL_URL = '/models';
+            const MODEL_URL = '/models_v3';
             await Promise.all([
                 faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
                 faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
