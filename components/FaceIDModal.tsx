@@ -83,18 +83,34 @@ export const FaceIDModal: React.FC<FaceIDModalProps> = ({ currentUser, onSuccess
           return;
         }
 
-        // Current Strategy: Attempt Verify.
-        setStatus('verifying');
-        const result = await faceService.verifyFace(currentUser.id, blob);
+        // Strategy: 1. Try Local, 2. Try Cloud
 
-        if (result.match) {
+        // 1. Local Check
+        setStatus('verifying'); // Shows scanner animation
+        setMsg("⚡ Validando no dispositivo...");
+
+        const localResult = await faceService.verifyLocal(currentUser.id, blob);
+
+        if (localResult && localResult.match) {
           setStatus('success');
-          setMsg(result.message);
+          setMsg(localResult.message);
+          if (intervalRef.current) clearInterval(intervalRef.current);
+          setTimeout(onSuccess, 1000);
+          return;
+        }
+
+        // 2. Cloud Check (Fallback)
+        setMsg("☁️ Validando na nuvem (Seguro)...");
+        const cloudResult = await faceService.verifyCloud(currentUser.id, blob);
+
+        if (cloudResult.match) {
+          setStatus('success');
+          setMsg(cloudResult.message);
           if (intervalRef.current) clearInterval(intervalRef.current);
           setTimeout(onSuccess, 1000);
         } else {
           // If it failed because "No biometric registered", we should register.
-          if (result.message.includes('Nenhuma biometria') || result.message.includes('No user found')) {
+          if (cloudResult.message.includes('Nenhuma biometria') || cloudResult.message.includes('No user found')) {
             setStatus('registering');
             setMsg("Cadastrando sua biometria...");
             const regResult = await faceService.registerFace(currentUser.id, blob);
@@ -110,7 +126,7 @@ export const FaceIDModal: React.FC<FaceIDModalProps> = ({ currentUser, onSuccess
             // Just a mismatch or bad frame
             setStatus('scanning');
             setMsg("Rosto não reconhecido. Tente novamente.");
-            setDebugInfo(`Info: ${result.message}`);
+            setDebugInfo(`Info: ${cloudResult.message}`);
             attemptCount.current++;
           }
         }
