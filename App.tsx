@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { JitsiMeeting } from '@jitsi/react-sdk';
 import { TestType, ReadinessStatus, AnyTestResult, GeminiAnalysis, HeartRateSample, PVTResult, User, Tenant, Training, DVIRResult, WeatherContext, SafetyReport } from './types';
 import { io, Socket } from 'socket.io-client';
 import { PVTTest } from './components/PVTTest';
@@ -585,10 +586,23 @@ const App: React.FC = () => {
             </div>
           </div>
 
-          <iframe
-            src={`https://meet.jit.si/ReadyDriver-Call-${incomingCall.callId}#userInfo.displayName="${encodeURIComponent(currentUser?.name || 'Motorista')}"&config.prejoinPageEnabled=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false&config.disableDeepLinking=true&config.skipMeetingSetup=true&config.requireDisplayName=false&interfaceConfig.TOOLBAR_BUTTONS=["microphone","camera","hangup","tileview"]&interfaceConfig.FILM_STRIP_ONLY=false&interfaceConfig.SHOW_JITSI_WATERMARK=false`}
-            className="w-full h-full border-0"
-            allow="camera; microphone; display-capture; autoplay"
+          <JitsiMeeting
+            roomName={`ReadyDriver-Call-${incomingCall.callId}`}
+            configOverwrite={{
+              startWithAudioMuted: false,
+              disableDeepLinking: true,
+              startWithVideoMuted: false,
+              prejoinPageEnabled: false
+            }}
+            userInfo={{
+              displayName: currentUser?.name || 'Motorista'
+            }}
+            interfaceConfigOverwrite={{
+              TOOLBAR_BUTTONS: ['microphone', 'camera', 'hangup', 'tileview'],
+              FILM_STRIP_ONLY: false,
+              SHOW_JITSI_WATERMARK: false
+            }}
+            getIFrameRef={(iframeRef) => { iframeRef.style.height = '100%'; }}
           />
 
           <div className="absolute bottom-8 left-0 right-0 flex justify-center z-10">
