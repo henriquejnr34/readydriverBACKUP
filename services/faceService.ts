@@ -1,6 +1,6 @@
 import * as faceapi from 'face-api.js';
 import api from './api';
-import { TINY_MANIFEST, TINY_SHARD_BASE64 } from './tinyModelBundled';
+import { TINY_MANIFEST, TINY_SHARD_BASE64, LANDMARK_MANIFEST, LANDMARK_SHARD_BASE64 } from './tinyModelBundled';
 
 class FaceService {
     private modelsLoaded = false;
@@ -13,38 +13,35 @@ class FaceService {
         this.loadingPromise = (async () => {
             try {
                 const MODEL_URL = '/models_v3';
-                console.log("Starting model load (Hybrid: Bundle + Network)...");
+                console.log("Starting model load (Hybrid: Bundle + Network .bin)...");
 
-                // 1. Load TinyFaceDetector from Bundled Base64 (Android Fix)
-                // Decode Base64 to ArrayBuffer
-                const binaryString = window.atob(TINY_SHARD_BASE64);
-                const len = binaryString.length;
-                const bytes = new Uint8Array(len);
-                for (let i = 0; i < len; i++) {
-                    bytes[i] = binaryString.charCodeAt(i);
-                }
-
-                // Create IOHandler
-                const processedManifest = {
-                    ...TINY_MANIFEST[0],
-                    paths: ['tiny_face_detector_model-shard1'] // Virtual path, unused by manual loader usually
-                } as any; /* Manifest defines weights array */
-
-                // We load weights manually
-                const weightMap = await faceapi.tf.io.decodeWeights(bytes.buffer, processedManifest.weights);
-
-                // Manually inject weights into the net
-                await faceapi.nets.tinyFaceDetector.loadFromWeightMap(weightMap);
+                // -------------------------------------------------------------
+                // 1. TinyFaceDetector (Bundled)
+                // -------------------------------------------------------------
+                const tinyBytes = this.base64ToBytes(TINY_SHARD_BASE64);
+                const tinyManifest = { ...TINY_MANIFEST[0], paths: ['tiny_face_detector_model-shard1'] } as any;
+                const tinyWeights = await faceapi.tf.io.decodeWeights(tinyBytes.buffer, tinyManifest.weights);
+                await faceapi.nets.tinyFaceDetector.loadFromWeightMap(tinyWeights);
                 console.log("TinyFaceDetector loaded from bundle!");
 
-                // 2. Load others from Network (Large models)
-                await Promise.all([
-                    faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-                    faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
-                ]);
+                // -------------------------------------------------------------
+                // 2. FaceLandmark68 (Bundled)
+                // -------------------------------------------------------------
+                const landBytes = this.base64ToBytes(LANDMARK_SHARD_BASE64);
+                const landManifest = { ...LANDMARK_MANIFEST[0], paths: ['face_landmark_68_model-shard1'] } as any;
+                const landWeights = await faceapi.tf.io.decodeWeights(landBytes.buffer, landManifest.weights);
+                await faceapi.nets.faceLandmark68Net.loadFromWeightMap(landWeights);
+                console.log("FaceLandmark68 loaded from bundle!");
+
+                // -------------------------------------------------------------
+                // 3. FaceRecognition (Network, .bin renamed)
+                // -------------------------------------------------------------
+                // The manifest has been updated to point to .bin files to avoid text corruption
+                await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+                console.log("FaceRecognition loaded from network (.bin)!");
 
                 this.modelsLoaded = true;
-                console.log("All FaceAPI Models Loaded");
+                console.log("All FaceAPI Models Loaded Successfully");
             } catch (e) {
                 console.error("Failed to load local models:", e);
                 this.loadingPromise = null;
@@ -52,6 +49,16 @@ class FaceService {
         })();
 
         return this.loadingPromise;
+    }
+
+    private base64ToBytes(base64: string): Uint8Array {
+        const binaryString = window.atob(base64);
+        const len = binaryString.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+        }
+        return bytes;
     }
 
     // Helper to convert Blob to Image
