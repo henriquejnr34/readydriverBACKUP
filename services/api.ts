@@ -35,6 +35,10 @@ export const UserService = {
     getAll: async () => {
         const response = await api.get('/users');
         return response.data;
+    },
+    register: async (data: any) => {
+        const response = await api.post('/users/register', data);
+        return response.data;
     }
 };
 

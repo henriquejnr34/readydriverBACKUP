@@ -4,6 +4,7 @@ import { Button } from './Button';
 import { TelemedicineModal } from './TelemedicineModal';
 import { DriverDetailsModal } from './DriverDetailsModal';
 import { FleetMap } from './FleetMap';
+import { AddDriverModal } from './AddDriverModal';
 import { useUI } from '../contexts/UIContext';
 import { UserService, VehicleService } from '../services/api';
 import api from '../services/api';
@@ -35,37 +36,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
    const [tenant, setTenant] = useState(initialTenant);
    const [activeTab, setActiveTab] = useState<'overview' | 'map' | 'drivers' | 'audit' | 'settings'>('overview');
    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+   const [showAddDriverModal, setShowAddDriverModal] = useState(false);
    const [selectedDriver, setSelectedDriver] = useState<DriverProfile | null>(null);
    const [isTelemedicineActive, setIsTelemedicineActive] = useState(false);
    const [telemedicineTarget, setTelemedicineTarget] = useState<DriverProfile | null>(null);
    const [drivers, setDrivers] = useState<DriverProfile[]>([]);
 
    // Fetch Data on Mount
+   const loadData = async () => {
+      try {
+         // Using MOCK + Socket Updates for instant gratification check
+         // Start with empty list to allow real socket data to populate (and center map)
+         setDrivers([]);
+      } catch (error) {
+         console.error("Failed to load data", error);
+      }
+   };
+
+   // Exposed for modal
+   const refreshDrivers = () => loadData();
+
    useEffect(() => {
-      // 1. Initial Load
-      const loadData = async () => {
-         try {
-            // For this demo, we'll map Users to Drivers. In a real app, we might have a dedicated endpoint.
-            // Using a fallback mock if API fails (since Auth might not be set up in the browser yet)
-
-            // SIMULATION MODE: Since we don't have a real Login Flow storing the token in this specific chat session,
-            // the API calls would failing with 401. 
-            // To allow the "Yes" answer to work immediately without forcing the user to implement a Login Screen first:
-            // I will keep the mocks but prepare the Socket listeners!
-
-            /* 
-            const users = await UserService.getAll(); 
-            setDrivers(users.map((u: any) => ({ ...u, status: ReadinessStatus.FIT })));
-            */
-
-            // Using MOCK + Socket Updates for instant gratification check
-            // Start with empty list to allow real socket data to populate (and center map)
-            setDrivers([]);
-
-         } catch (error) {
-            console.error("Failed to load data", error);
-         }
-      };
       loadData();
 
       // 2. Real-time Listeners
@@ -108,6 +99,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
       return () => {
          socket.off('driverLocationUpdated');
          socket.off('newCriticalAlert');
+         socket.off('connect');
       }
    }, []);
 
@@ -228,6 +220,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
          )}
 
          {/* Modals */}
+         {showAddDriverModal && (
+            <AddDriverModal
+               onClose={() => setShowAddDriverModal(false)}
+               onSuccess={() => { refreshDrivers(); addToast('Motorista adicionado!', 'success'); }}
+               tenantId={tenant.id}
+            />
+         )}
+
          {selectedDriver && (
             <DriverDetailsModal
                driver={drivers.find(d => d.id === selectedDriver.id) || selectedDriver} // Ensure we get latest state
@@ -461,7 +461,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
                         <button className="p-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-500 dark:text-slate-400 hover:text-indigo-600 hover:border-indigo-200 dark:hover:border-indigo-800 transition-colors">
                            <i className="lni lni-funnel"></i>
                         </button>
-                        <Button variant="primary" className="!w-auto !py-2.5 !px-5 text-sm !rounded-xl shadow-indigo-200 dark:shadow-none shadow-lg">
+                        <Button variant="primary" onClick={() => setShowAddDriverModal(true)} className="!w-auto !py-2.5 !px-5 text-sm !rounded-xl shadow-indigo-200 dark:shadow-none shadow-lg">
                            <i className="lni lni-plus mr-2"></i> Adicionar Motorista
                         </Button>
                      </div>

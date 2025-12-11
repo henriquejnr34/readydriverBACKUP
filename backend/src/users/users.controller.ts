@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, NotFoundException } from '@nestjs/common';
 import { UsersService } from './users.service';
+import { CreateUserDto } from './dto/create-user.dto';
 import { Prisma } from '@prisma/client';
 import { AuthGuard } from '@nestjs/passport';
 
@@ -11,6 +12,11 @@ export class UsersController {
     @Post()
     create(@Body() data: Prisma.UserCreateInput) {
         return this.usersService.createUser(data);
+    }
+
+    @Post('register')
+    register(@Body() data: CreateUserDto) {
+        return this.usersService.registerUser(data);
     }
 
     @Get('me')
