@@ -35,6 +35,10 @@ model User {
   xp            Int            @default(0)
   streak        Int            @default(0)
   
+  // Biometrics
+  faceDescriptor Float[]
+  
+  
   // Relations
   testResults   TestResult[]
   safetyReports SafetyReport[]

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { JitsiMeeting } from '@jitsi/react-sdk';
-import { TestType, ReadinessStatus, AnyTestResult, GeminiAnalysis, HeartRateSample, PVTResult, User, Tenant, Training, DVIRResult, WeatherContext, SafetyReport } from './types';
+import { TestType, ReadinessStatus, AnyTestResult, FatigueAnalysis, HeartRateSample, PVTResult, User, Tenant, Training, DVIRResult, WeatherContext, SafetyReport } from './types';
 import { io, Socket } from 'socket.io-client';
 import { PVTTest } from './components/PVTTest';
 import { KSSTest } from './components/KSSTest';
@@ -22,7 +22,8 @@ import { SafetyPauseModal } from './components/SafetyPauseModal';
 import { AnalysisService } from './services/analysisService';
 import api from './services/api';
 import { QRCodePass } from './components/QRCodePass';
-import { analyzeFatigueRisk } from './services/geminiService';
+
+
 import { offlineService } from './services/offlineService';
 import { fetchLocalWeather } from './services/weatherService';
 import { useUI } from './contexts/UIContext';
@@ -47,7 +48,7 @@ const App: React.FC = () => {
   const [status, setStatus] = useState<ReadinessStatus>(ReadinessStatus.FIT);
   const [history, setHistory] = useState<AnyTestResult[]>([]);
   const [heartRate, setHeartRate] = useState<HeartRateSample[]>([]);
-  const [currentAnalysis, setCurrentAnalysis] = useState<GeminiAnalysis | null>(null);
+  const [currentAnalysis, setCurrentAnalysis] = useState<FatigueAnalysis | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [lastTestResult, setLastTestResult] = useState<AnyTestResult | null>(null);
   const [journeyStarted, setJourneyStarted] = useState(false);
@@ -239,16 +240,17 @@ const App: React.FC = () => {
     setView('analysis');
     setIsAnalyzing(true);
 
-    const analysis = await analyzeFatigueRisk(result, heartRate, weather);
+    // Local Analysis
+    const analysis = AnalysisService.analyzeFatigue(result);
     setCurrentAnalysis(analysis);
     setIsAnalyzing(false);
 
     // Status State Machine
-    if (analysis.riskLevel === 'Alto') {
+    if (analysis.fatigueLevel === 'Alto' || analysis.fatigueLevel === 'Crítico') {
       setStatus(ReadinessStatus.UNFIT);
       addToast('Alerta Crítico de Fadiga!', 'error');
     }
-    else if (analysis.riskLevel === 'Médio' && status !== ReadinessStatus.UNFIT) {
+    else if (analysis.fatigueLevel === 'Médio' && status !== ReadinessStatus.UNFIT) {
       setStatus(ReadinessStatus.WARNING);
       addToast('Atenção: Nível de risco moderado.', 'warning');
     }
@@ -377,7 +379,7 @@ const App: React.FC = () => {
           {isAnalyzing ? (
             <div className="flex-1 flex flex-col items-center justify-center text-slate-500 dark:text-slate-400">
               <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-indigo-600 border-slate-100 dark:border-slate-800 mb-6"></div>
-              <p className="text-lg font-medium">Processando com Gemini AI...</p>
+              <p className="text-lg font-medium">Calculando pontuação...</p>
             </div>
           ) : (
             <div className="flex-1 flex flex-col space-y-6">
@@ -390,14 +392,14 @@ const App: React.FC = () => {
                   </div>
 
                   <div className="space-y-4">
-                    <div className={`p-6 rounded-2xl border-l-8 shadow-sm ${currentAnalysis.riskLevel === 'Baixo' ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-500' : 'bg-amber-50 dark:bg-amber-900/20 border-amber-500'}`}>
+                    <div className={`p-6 rounded-2xl border-l-8 shadow-sm ${currentAnalysis.fatigueLevel === 'Baixo' ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-500' : 'bg-amber-50 dark:bg-amber-900/20 border-amber-500'}`}>
                       <div className="flex items-center gap-3 mb-3">
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center ${currentAnalysis.riskLevel === 'Baixo' ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-800 dark:text-emerald-300' : 'bg-amber-100 text-amber-600 dark:bg-amber-800 dark:text-amber-300'}`}>
-                          <i className={`lni ${currentAnalysis.riskLevel === 'Baixo' ? 'lni-checkmark' : 'lni-warning'} text-xl`}></i>
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center ${currentAnalysis.fatigueLevel === 'Baixo' ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-800 dark:text-emerald-300' : 'bg-amber-100 text-amber-600 dark:bg-amber-800 dark:text-amber-300'}`}>
+                          <i className={`lni ${currentAnalysis.fatigueLevel === 'Baixo' ? 'lni-checkmark' : 'lni-warning'} text-xl`}></i>
                         </div>
-                        <span className={`font-black text-xl uppercase ${currentAnalysis.riskLevel === 'Baixo' ? 'text-emerald-900 dark:text-emerald-400' : 'text-amber-900 dark:text-amber-400'}`}>Risco {currentAnalysis.riskLevel}</span>
+                        <span className={`font-black text-xl uppercase ${currentAnalysis.fatigueLevel === 'Baixo' ? 'text-emerald-900 dark:text-emerald-400' : 'text-amber-900 dark:text-amber-400'}`}>Risco {currentAnalysis.fatigueLevel}</span>
                       </div>
-                      <p className={`text-sm font-medium leading-relaxed ${currentAnalysis.riskLevel === 'Baixo' ? 'text-emerald-800 dark:text-emerald-200' : 'text-amber-800 dark:text-amber-200'}`}>{currentAnalysis.explanation}</p>
+                      <p className={`text-sm font-medium leading-relaxed ${currentAnalysis.fatigueLevel === 'Baixo' ? 'text-emerald-800 dark:text-emerald-200' : 'text-amber-800 dark:text-amber-200'}`}>{currentAnalysis.details}</p>
                     </div>
 
                     <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 p-6 rounded-2xl shadow-sm relative overflow-hidden">

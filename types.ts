@@ -143,10 +143,11 @@ export interface WeatherContext {
   riskFactor: 'Low' | 'Medium' | 'High';
 }
 
-export interface GeminiAnalysis {
-  riskLevel: 'Baixo' | 'Médio' | 'Alto';
+export interface FatigueAnalysis {
+  fatigueLevel: 'Baixo' | 'Médio' | 'Alto' | 'Crítico';
+  confidence: number;
   recommendation: string;
-  explanation: string;
+  details: string; // Was explanation
 }
 
 // --- NOVOS TIPOS ADMINISTRATIVOS ---

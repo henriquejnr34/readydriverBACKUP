@@ -1,18 +1,14 @@
-
 import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
 import * as faceapi from 'face-api.js';
 import * as path from 'path';
-import * as fs from 'fs';
 import { Canvas, Image, ImageData, loadImage } from 'canvas';
+import { PrismaService } from '../prisma.service';
 
 // Monkey Patch face-api.js for Node.js environment
 faceapi.env.monkeyPatch({ Canvas: Canvas as any, Image: Image as any, ImageData: ImageData as any });
 
-interface FaceProfile {
-    userId: string;
-    descriptor: number[]; // Store as basic array for JSON serialization
-    createdAt: string;
-}
+
+
 
 @Injectable()
 export class BiometricsService implements OnModuleInit {
@@ -20,12 +16,11 @@ export class BiometricsService implements OnModuleInit {
     private modelsLoaded = false;
     private labeledDescriptors: faceapi.LabeledFaceDescriptors[] = [];
 
-    // Simple JSON DB for demo purposes
-    private readonly dbPath = path.join(process.cwd(), 'face_db.json');
+    constructor(private prisma: PrismaService) { }
 
     async onModuleInit() {
         await this.loadModels();
-        this.loadStoredFaces();
+        await this.loadStoredFaces();
     }
 
     async loadModels() {
@@ -45,34 +40,27 @@ export class BiometricsService implements OnModuleInit {
         }
     }
 
-    private loadStoredFaces() {
-        if (fs.existsSync(this.dbPath)) {
-            try {
-                const data = fs.readFileSync(this.dbPath, 'utf8');
-                const profiles: FaceProfile[] = JSON.parse(data);
+    private async loadStoredFaces() {
+        try {
+            const users = await this.prisma.user.findMany({
+                where: {
+                    // Only load users with descriptors
+                    NOT: {
+                        faceDescriptor: {
+                            equals: []
+                        }
+                    }
+                }
+            });
 
-                this.labeledDescriptors = profiles.map(p => {
-                    const descriptor = new Float32Array(p.descriptor);
-                    return new faceapi.LabeledFaceDescriptors(p.userId, [descriptor]);
-                });
-                this.logger.log(`Loaded ${this.labeledDescriptors.length} face profiles from disk.`);
-            } catch (e) {
-                this.logger.error('Error loading face DB', e);
-            }
+            this.labeledDescriptors = users.map(user => {
+                const descriptor = new Float32Array(user.faceDescriptor);
+                return new faceapi.LabeledFaceDescriptors(user.id, [descriptor]);
+            });
+            this.logger.log(`Loaded ${this.labeledDescriptors.length} face profiles from DB.`);
+        } catch (e) {
+            this.logger.error('Error loading face profiles from DB', e);
         }
-    }
-
-    private saveFaceProfile(profile: FaceProfile) {
-        let profiles: FaceProfile[] = [];
-        if (fs.existsSync(this.dbPath)) {
-            try {
-                profiles = JSON.parse(fs.readFileSync(this.dbPath, 'utf8'));
-            } catch (e) { }
-        }
-        // Remove existing for this user
-        profiles = profiles.filter(p => p.userId !== profile.userId);
-        profiles.push(profile);
-        fs.writeFileSync(this.dbPath, JSON.stringify(profiles, null, 2));
     }
 
     async registerFace(userId: string, imageBuffer: Buffer): Promise<{ success: boolean; message: string }> {
@@ -90,10 +78,12 @@ export class BiometricsService implements OnModuleInit {
             const descriptor = Array.from(detection.descriptor) as number[];
 
             // Save to DB
-            this.saveFaceProfile({
-                userId,
-                descriptor,
-                createdAt: new Date().toISOString()
+            // Save to DB
+            await this.prisma.user.update({
+                where: { id: userId },
+                data: {
+                    faceDescriptor: descriptor
+                }
             });
 
             // Update runtime memory
