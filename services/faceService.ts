@@ -12,8 +12,8 @@ class FaceService {
 
         this.loadingPromise = (async () => {
             try {
-                const MODEL_URL = '/models_v3';
-                console.log("Starting model load (Hybrid: Bundle + Network .bin)...");
+                const MODEL_URL = '/models_v4';
+                console.log("Starting model load (Hybrid: Bundle + Network .bin from v4)...");
 
                 // -------------------------------------------------------------
                 // 1. TinyFaceDetector (Bundled)
