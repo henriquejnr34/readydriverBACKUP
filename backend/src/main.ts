@@ -1,6 +1,13 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 
+// Native env loading for Node 20+
+try {
+    process.loadEnvFile();
+} catch (e) {
+    // Ignore if no .env file found (might be provided via system env)
+}
+
 async function bootstrap() {
     const app = await NestFactory.create(AppModule);
     app.enableCors({
