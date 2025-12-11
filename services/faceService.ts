@@ -3,30 +3,43 @@ import api from './api';
 
 class FaceService {
     private modelsLoaded = false;
+    private loadingPromise: Promise<void> | null = null;
 
     async loadModels() {
         if (this.modelsLoaded) return;
-        try {
-            const MODEL_URL = '/models_v3';
+        if (this.loadingPromise) return this.loadingPromise;
 
-            // DEBUG: Check if we can fetch the large shard correctly
-            const shardTest = await fetch(`${MODEL_URL}/face_recognition_model-shard1`);
-            const blob = await shardTest.blob();
-            console.log(`[DEBUG] Shard1 Size: ${blob.size} bytes`);
-            if (blob.size < 4000000) {
-                throw new Error(`Shard truncated! Got ${blob.size}, expected ~4.1MB`);
+        this.loadingPromise = (async () => {
+            try {
+                const MODEL_URL = '/models_v3';
+                console.log("Starting model load from:", MODEL_URL);
+
+                // DEBUG: Check tiny model size
+                try {
+                    const params = await fetch(`${MODEL_URL}/tiny_face_detector_model-shard1`);
+                    const blob = await params.blob();
+                    console.log(`[DEBUG] Tiny Shard Size: ${blob.size} bytes`);
+                } catch (err) {
+                    console.warn("Failed to fetch tiny shard for debug:", err);
+                }
+
+                await Promise.all([
+                    // Load BOTH to be safe with older versions
+                    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+                    faceapi.nets.tinyYolov2.loadFromUri(MODEL_URL),
+
+                    faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+                    faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+                ]);
+                this.modelsLoaded = true;
+                console.log("Local Faith-API Models Loaded (Tiny + YoloV2)");
+            } catch (e) {
+                console.error("Failed to load local models:", e);
+                this.loadingPromise = null; // Allow retry
             }
+        })();
 
-            await Promise.all([
-                faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
-                faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-                faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
-            ]);
-            this.modelsLoaded = true;
-            console.log("Local Faith-API Models Loaded");
-        } catch (e) {
-            console.error("Failed to load local models:", e);
-        }
+        return this.loadingPromise;
     }
 
     // Helper to convert Blob to Image
