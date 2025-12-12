@@ -129,22 +129,38 @@ const App: React.FC = () => {
   }, []); // Remove currentUser dependency to avoid loop, we check state in handler or ref trigger
 
   // Location Tracking
+  // Optimize: Use refs to avoid restarting watcher on state changes
+  const statusRef = React.useRef(status);
+
   useEffect(() => {
-    if (!currentUser || !socket) return;
+    statusRef.current = status;
+  }, [status]);
+
+  useEffect(() => {
+    // Only start if we have a user ID and socket
+    if (!currentUser?.id || !socket) return;
+
+    const driverId = currentUser.id;
+    let lastWeatherUpdate = 0;
 
     const watchId = navigator.geolocation.watchPosition(
       (position) => {
         const { latitude, longitude } = position.coords;
 
-        // 1. Update Weather
-        fetchLocalWeather(latitude, longitude).then(setWeather);
+        // 1. Update Weather (Throttle: every 15 mins or significant distance - simulated here by time)
+        const now = Date.now();
+        if (now - lastWeatherUpdate > 15 * 60 * 1000) {
+          fetchLocalWeather(latitude, longitude).then(setWeather);
+          lastWeatherUpdate = now;
+        }
 
         // 2. Emit to Backend (for Fleet Map)
+        // Use refs to get latest state without restarting the effect
         socket.emit('updateLocation', {
-          driverId: currentUser.id,
+          driverId: driverId,
           lat: latitude,
           lng: longitude,
-          status: status
+          status: statusRef.current
         });
       },
       (error) => console.log('Location Error:', error),
@@ -152,7 +168,7 @@ const App: React.FC = () => {
     );
 
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [currentUser, socket, status]);
+  }, [currentUser?.id, socket]); // Only restart if User ID changes (login/logout) or socket reconnects
 
   // Proactive Permissions (Location Only)
   useEffect(() => {
