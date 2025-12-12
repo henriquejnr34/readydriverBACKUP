@@ -110,4 +110,14 @@ export class UsersService {
             }
         });
     }
+    async updateLocation(userId: string, lat: number, lng: number) {
+        return this.prisma.user.update({
+            where: { id: userId },
+            data: {
+                lastLat: lat,
+                lastLng: lng,
+                lastLocationTime: new Date()
+            }
+        });
+    }
 }

@@ -7,7 +7,7 @@ import {
     OnGatewayConnection,
     OnGatewayDisconnect,
 } from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
+import { UsersService } from './users/users.service';
 
 @WebSocketGateway({
     cors: {
@@ -27,6 +27,8 @@ export class FleetGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @WebSocketServer()
     server: Server;
 
+    constructor(private readonly usersService: UsersService) { }
+
     handleConnection(client: Socket) {
         console.log(`Client connected: ${client.id}`);
     }
@@ -37,12 +39,23 @@ export class FleetGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
     // Receives location updates from Drivers
     @SubscribeMessage('updateLocation')
-    handleLocationUpdate(
+    async handleLocationUpdate(
         @MessageBody() data: { driverId: string; lat: number; lng: number; status: string },
         @ConnectedSocket() client: Socket,
     ) {
         // Broadcast to Admin Dashboard
         this.server.emit('driverLocationUpdated', data);
+
+        // Persist to DB for initial map load
+        if (data.driverId && data.lat && data.lng) {
+            try {
+                // Fire and forget - don't await to avoid blocking socket loop
+                this.usersService.updateLocation(data.driverId, data.lat, data.lng);
+            } catch (e) {
+                console.error("Error saving location:", e);
+            }
+        }
+
         return data;
     }
 

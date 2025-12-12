@@ -39,8 +39,11 @@ model User {
   
   // Biometrics
   faceDescriptor Float[]
-  
-  
+
+  // Location Persistence
+  lastLat       Float?         @default(0)
+  lastLng       Float?         @default(0)
+  lastLocationTime DateTime?
   // Relations
   testResults   TestResult[]
   safetyReports SafetyReport[]
