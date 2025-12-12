@@ -11,15 +11,9 @@ import { Server, Socket } from 'socket.io';
 
 @WebSocketGateway({
     cors: {
-        origin: [
-            'https://readydriver.resultik.digital',
-            'http://localhost:5173',
-            'http://localhost:3000',
-            'http://localhost',
-            'https://localhost',
-            'capacitor://localhost'
-        ],
+        origin: ['*', 'https://readydriver.resultik.digital'],
         credentials: true,
+        methods: ['GET', 'POST'],
     },
 })
 export class FleetGateway implements OnGatewayConnection, OnGatewayDisconnect {
