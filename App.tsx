@@ -37,6 +37,24 @@ const App: React.FC = () => {
   const [currentTenant, setCurrentTenant] = useState<Tenant | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
 
+  // Helper to get simple feedback from result
+  const getTestFeedback = (testType: TestType): { label: string, color: string, bg: string } | null => {
+    // Find latest result for this type
+    const result = [...history].reverse().find(h => h.testType === testType);
+    if (!result) return null;
+
+    const analysis = AnalysisService.analyzeFatigue(result);
+    // analysis.fatigueLevel can be 'Baixo', 'Médio', 'Alto', 'Crítico'
+
+    switch (analysis.fatigueLevel) {
+      case 'Baixo': return { label: 'Ótimo', color: 'text-emerald-600', bg: 'bg-emerald-100' };
+      case 'Médio': return { label: 'Regular', color: 'text-amber-600', bg: 'bg-amber-100' };
+      case 'Alto': return { label: 'Ruim', color: 'text-orange-600', bg: 'bg-orange-100' };
+      case 'Crítico': return { label: 'Reprovado', color: 'text-rose-600', bg: 'bg-rose-100' };
+      default: return { label: 'Concluído', color: 'text-slate-600', bg: 'bg-slate-100' };
+    }
+  };
+
   // App Global State
   const [isOfflineMode, setIsOfflineMode] = useState(false);
   const [pendingSync, setPendingSync] = useState(0);
@@ -335,20 +353,21 @@ const App: React.FC = () => {
 
   const renderTestButton = (type: TestType, icon: string, label: string, colorClass: string, isRequired: boolean) => {
     const isCompleted = history.some(h => h.testType === type);
+    const feedback = getTestFeedback(type);
 
     return (
       <button
         onClick={() => startTest(type)}
         disabled={!journeyStarted || status === ReadinessStatus.PAUSED}
         className={`group relative p-4 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border transition-all duration-200 flex flex-col items-center gap-3 text-center active:scale-95
-            ${isCompleted ? 'border-emerald-500 ring-2 ring-emerald-50 dark:ring-emerald-900/20 shadow-emerald-100' :
+            ${isCompleted ? feedback?.label === 'Reprovado' || feedback?.label === 'Ruim' ? 'border-amber-200 ring-2 ring-amber-50 dark:ring-amber-900/20' : 'border-emerald-500 ring-2 ring-emerald-50 dark:ring-emerald-900/20 shadow-emerald-100' :
             isRequired ? 'border-indigo-200 dark:border-indigo-900 ring-2 ring-indigo-50 dark:ring-indigo-900/20 shadow-indigo-100 dark:shadow-none' : 'border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600'}
             ${(!journeyStarted || status === ReadinessStatus.PAUSED) ? 'opacity-50 grayscale cursor-not-allowed' : 'hover:shadow-md hover:-translate-y-1'}
         `}
       >
         {isCompleted && (
-          <span className="absolute -top-2 -right-2 bg-emerald-500 text-white w-6 h-6 flex items-center justify-center rounded-full shadow-md z-20 animate-in zoom-in">
-            <i className="lni lni-checkmark font-bold"></i>
+          <span className={`absolute -top-2 -right-2 ${feedback?.label === 'Reprovado' ? 'bg-rose-500' : 'bg-emerald-500'} text-white w-6 h-6 flex items-center justify-center rounded-full shadow-md z-20 animate-in zoom-in`}>
+            <i className={`lni ${feedback?.label === 'Reprovado' ? 'lni-close' : 'lni-checkmark'} font-bold`}></i>
           </span>
         )}
 
@@ -358,13 +377,13 @@ const App: React.FC = () => {
           </span>
         )}
         <div className={`w-12 h-12 rounded-full flex items-center justify-center transition-colors group-hover:bg-opacity-20
-             ${isCompleted ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900 dark:text-emerald-400' :
+             ${isCompleted && feedback ? `${feedback.bg} ${feedback.color} dark:${feedback.bg.replace('100', '900')} dark:${feedback.color.replace('600', '300')}` :
             colorClass.replace('text-', 'bg-').replace('600', '50').replace('500', '50') + ' dark:bg-opacity-10'}
         `}>
-          <i className={`lni ${icon} text-2xl ${isCompleted ? 'text-emerald-600 dark:text-emerald-400' : colorClass}`}></i>
+          <i className={`lni ${icon} text-2xl ${isCompleted ? feedback?.color : colorClass}`}></i>
         </div>
-        <span className={`text-xs font-bold group-hover:text-slate-900 dark:group-hover:text-white ${isCompleted ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'}`}>{label}</span>
-        {isCompleted && <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-500 uppercase tracking-wide">Concluído</span>}
+        <span className={`text-xs font-bold group-hover:text-slate-900 dark:group-hover:text-white ${isCompleted ? feedback?.color : 'text-slate-700 dark:text-slate-300'}`}>{label}</span>
+        {isCompleted && feedback && <span className={`text-[10px] font-black uppercase tracking-wide ${feedback.color}`}>{feedback.label}</span>}
       </button>
     )
   };
