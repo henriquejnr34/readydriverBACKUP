@@ -455,7 +455,7 @@ const App: React.FC = () => {
   }
 
   // Dashboard (Driver)
-  const requiredTests = currentTenant.settings.requiredTests;
+  const requiredTests = currentTenant.settings?.requiredTests || [];
   const isTestRequired = (t: TestType) => requiredTests.includes(t);
 
   return (
