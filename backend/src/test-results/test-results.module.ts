@@ -7,7 +7,7 @@ import { FatigueAnalysisService } from './fatigue-analysis.service';
 
 @Module({
     controllers: [TestResultsController],
-    providers: [TestResultsService, FatigueAnalysisService],
+    providers: [TestResultsService, FatigueAnalysisService, PrismaService],
     exports: [TestResultsService],
 })
 export class TestResultsModule { }
