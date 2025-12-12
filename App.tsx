@@ -137,8 +137,8 @@ const App: React.FC = () => {
   }, [status]);
 
   useEffect(() => {
-    // Only start if we have a user ID and socket
-    if (!currentUser?.id || !socket) return;
+    // Only start if we have a user ID and socket, and user is a DRIVER
+    if (!currentUser?.id || !socket || currentUser.role !== 'DRIVER') return;
 
     const driverId = currentUser.id;
     let lastWeatherUpdate = 0;

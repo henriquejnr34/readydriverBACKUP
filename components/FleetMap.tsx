@@ -32,27 +32,40 @@ export const FleetMap: React.FC<FleetMapProps> = ({ drivers, onSelectDriver, foc
   const [viewCenter, setViewCenter] = React.useState<[number, number]>([-23.5505, -46.6333]);
   const [hasUserLocation, setHasUserLocation] = React.useState(false);
 
+  // Ref to track if we have already auto-centered on a driver to prevent jumping
+  const hasAutoCenteredRef = React.useRef(false);
+
   // Handle Initial Centering and Focused Location
   useEffect(() => {
-    // 1. Explicit Focus (High Priority)
+    // 1. Explicit Focus (High Priority) - Always allow manual focus override
     if (focusedLocation) {
       setViewCenter(focusedLocation);
       return;
     }
 
-    // 2. Initial Geolocation (Only if not already set by user location or previous load)
-    // We check if viewCenter is still default BEFORE trying to move it automatically based on drivers
-    // But actually, we only want to auto-center on the first driver ONCE.
-    if (!hasUserLocation && drivers.length > 0 && drivers[0].lat && drivers[0].lng) {
-      // Only jump to first driver if we haven't found user location yet AND we are seemingly at default
-      // A better approach: Just ignore drivers for auto-centering to avoid jumping. 
-      // Let's rely on browser geolocation for "Me" or default.
-      // Or, ONLY do this if we specifically want to 'follow' fleet. 
-      // For now, let's REMOVE the auto-jump to drivers[0] to prevent the 'bugou tudo' loop.
+    // 2. Auto-center on first ONLINE driver (One-time only)
+    if (!hasAutoCenteredRef.current && !hasUserLocation && drivers.length > 0) {
+      // Find first online driver with valid location
+      const onlineDriver = drivers.find(d => d.isOnline && d.lat && d.lng);
+
+      // If found, center on them
+      if (onlineDriver && onlineDriver.lat && onlineDriver.lng) {
+        setViewCenter([onlineDriver.lat, onlineDriver.lng]);
+        hasAutoCenteredRef.current = true; // Mark as done so we don't jump around later
+        return;
+      }
+
+      // Fallback: If no online driver, try any driver with location (optional, or just wait)
+      const anyDriver = drivers.find(d => d.lat && d.lng);
+      if (anyDriver && anyDriver.lat && anyDriver.lng) {
+        setViewCenter([anyDriver.lat, anyDriver.lng]);
+        hasAutoCenteredRef.current = true;
+        return;
+      }
     }
 
-    // 3. Browser Location (Once)
-    if (!hasUserLocation) {
+    // 3. Browser Location (Fallback if no drivers found yet)
+    if (!hasUserLocation && !hasAutoCenteredRef.current) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           setViewCenter([pos.coords.latitude, pos.coords.longitude]);
@@ -62,7 +75,7 @@ export const FleetMap: React.FC<FleetMapProps> = ({ drivers, onSelectDriver, foc
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusedLocation]); // Removed 'drivers' and 'hasUserLocation' from dependency to prevent loops
+  }, [focusedLocation, drivers]); // Re-check when drivers update (e.g. status change) BUT guarded by hasAutoCenteredRef
 
   const getMarkerIcon = (status: ReadinessStatus) => {
     let color = 'gray';
