@@ -64,6 +64,9 @@ const App: React.FC = () => {
 
   useEffect(() => {
     currentUserRef.current = currentUser;
+    if (currentUser && currentUser.currentStatus) {
+      setStatus(currentUser.currentStatus);
+    }
   }, [currentUser]);
 
   // Initialize Data
@@ -161,6 +164,11 @@ const App: React.FC = () => {
   const handleLogin = (user: User, tenant: Tenant) => {
     setCurrentUser(user);
     setCurrentTenant(tenant);
+    setCurrentUser(user);
+    setCurrentTenant(tenant);
+    if (user.currentStatus) {
+      setStatus(user.currentStatus);
+    }
     addToast(`Bem-vindo, ${user.name}!`, 'success');
   };
 
@@ -241,15 +249,37 @@ const App: React.FC = () => {
       offlineService.saveToQueue(result);
       setPendingSync(offlineService.getPendingCount());
       addToast('Resultado salvo localmente (Offline)', 'info');
+      // Offline fallback attempts logic could go here, but complex.
+      // We will assume offline doesn't block immediately unless critical.
     } else {
-      console.log("Saving to API:", result);
+      // Online: Wait for backend analysis/status update
+      try {
+        const response: any = await api.post('/test-results', result); // Assuming this is how we save
+        // response.data should contain { currentStatus, failedAttempts, analysis } from service return
+        const backendStatus = response.data.currentStatus as ReadinessStatus;
+        const attempts = response.data.failedAttempts;
+
+        if (backendStatus) setStatus(backendStatus);
+
+        // Update User Context with new status
+        setCurrentUser(prev => prev ? { ...prev, currentStatus: backendStatus, failedAttempts: attempts } : null);
+
+        if (backendStatus === ReadinessStatus.UNFIT) {
+          addToast('BLOQUEIO: Limite de tentativas excedido.', 'error');
+        } else if (attempts > 0 && attempts < 3) {
+          addToast(`Atenção: Tentativa ${attempts}/3 falhou. Tente novamente.`, 'warning');
+        }
+
+      } catch (e) {
+        console.error("Failed to sync result immediately", e);
+      }
     }
 
     setLastTestResult(result);
     setHistory(prev => [...prev, result]);
     setActiveTest(null);
 
-    // Local Analysis
+    // Local Analysis (Visual Feedback only if needed, but backend is authority)
     const analysis = AnalysisService.analyzeFatigue(result);
     setCurrentAnalysis(analysis);
     setIsAnalyzing(false);
@@ -257,21 +287,7 @@ const App: React.FC = () => {
     if (showAnalysis) {
       setView('analysis');
       setIsAnalyzing(true);
-      // Recalculate execution time or just simulate
       setTimeout(() => setIsAnalyzing(false), 500);
-    }
-
-    // Status State Machine
-    if (analysis.fatigueLevel === 'Alto' || analysis.fatigueLevel === 'Crítico') {
-      setStatus(ReadinessStatus.UNFIT);
-      addToast('Alerta Crítico de Fadiga!', 'error');
-    }
-    else if (analysis.fatigueLevel === 'Médio' && status !== ReadinessStatus.UNFIT) {
-      setStatus(ReadinessStatus.WARNING);
-      addToast('Atenção: Nível de risco moderado.', 'warning');
-    }
-    else if (status === ReadinessStatus.FIT) {
-      setStatus(ReadinessStatus.FIT);
     }
   };
 

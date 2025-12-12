@@ -3,9 +3,11 @@ import { Module } from '@nestjs/common';
 import { TestResultsService } from './test-results.service';
 import { TestResultsController } from './test-results.controller';
 import { PrismaService } from '../prisma.service';
+import { FatigueAnalysisService } from './fatigue-analysis.service';
 
 @Module({
     controllers: [TestResultsController],
-    providers: [TestResultsService, PrismaService],
+    providers: [TestResultsService, FatigueAnalysisService],
+    exports: [TestResultsService],
 })
 export class TestResultsModule { }

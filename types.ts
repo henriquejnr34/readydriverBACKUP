@@ -46,6 +46,8 @@ export interface User {
   id: string;
   name: string;
   role: UserRole;
+  currentStatus?: ReadinessStatus;
+  failedAttempts?: number; // Added field
   tenantId: string;
   avatar?: string;
   // Gamification Data

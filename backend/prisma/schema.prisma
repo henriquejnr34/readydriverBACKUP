@@ -27,6 +27,8 @@ model User {
   email         String         @unique
   name          String?
   role          Role           @default(DRIVER)
+  currentStatus String         @default("APTO")
+  failedAttempts Int           @default(0) // Contador de tentativas falhas consecutivas
   tenantId      String
   tenant        Tenant         @relation(fields: [tenantId], references: [id])
   

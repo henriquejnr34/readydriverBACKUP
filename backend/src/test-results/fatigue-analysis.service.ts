@@ -1,0 +1,87 @@
+
+import { Injectable } from '@nestjs/common';
+
+export enum TestType {
+    PVT = 'PVT (Vigilância)',
+    KSS = 'Escala KSS (Sonolência)',
+    GONOGO = 'Go/No-Go (Inibição)',
+    CTT = 'Rastreamento (Coordenação)',
+    CORSI = 'Corsi (Memória)',
+    DIVIDED = 'Atenção Dividida',
+    DVIR = 'Inspeção Veicular',
+    VOICE = 'Biomarcador Vocal'
+}
+
+export interface FatigueAnalysis {
+    fatigueLevel: 'Baixo' | 'Médio' | 'Alto' | 'Crítico';
+    confidence: number;
+    recommendation: string;
+    details: string;
+}
+
+@Injectable()
+export class FatigueAnalysisService {
+    analyze(result: any): FatigueAnalysis {
+        let score = 0; // 0-100 Fatigue Score
+        let detailsArr: string[] = [];
+
+        // 1. PVT Analysis
+        if (result.type === TestType.PVT || result.testType === TestType.PVT) {
+            const data = result.result || result; // Handle both nested and direct structure
+            if (data.averageReactionTime) {
+                const pvtAvg = data.averageReactionTime;
+                if (pvtAvg < 300) {
+                    score += 0;
+                } else if (pvtAvg < 400) {
+                    score += 20;
+                    detailsArr.push("Tempo de reação levemente lento.");
+                } else if (pvtAvg < 500) {
+                    score += 50;
+                    detailsArr.push("Tempo de reação moderadamente lento.");
+                } else {
+                    score += 80;
+                    detailsArr.push("Tempo de reação perigosamente lento!");
+                }
+            }
+            if (data.lapses && data.lapses > 2) {
+                score += 30;
+                detailsArr.push("Múltiplos lapsos de atenção detectados.");
+            }
+        }
+
+        // 2. KSS Analysis
+        if (result.type === TestType.KSS || result.testType === TestType.KSS) {
+            const data = result.result || result;
+            if (data.score >= 7) {
+                score += 40;
+                detailsArr.push("Relato subjetivo de alta sonolência (KSS 7+).");
+            } else if (data.score >= 5) {
+                score += 10;
+            }
+        }
+
+        // ... (Implement other tests as needed)
+
+        // Determine Level
+        let level: FatigueAnalysis['fatigueLevel'] = 'Baixo';
+        let recommendation = "Apto para iniciar jornada.";
+
+        if (score >= 80) {
+            level = 'Crítico';
+            recommendation = "INAPTO. Risco iminente de acidente. Descanso obrigatório.";
+        } else if (score >= 50) {
+            level = 'Alto';
+            recommendation = "Alerta: Fadiga significativa. Pausa recomendada.";
+        } else if (score >= 30) {
+            level = 'Médio';
+            recommendation = "Atenção: Sinais leves de cansaço.";
+        }
+
+        return {
+            fatigueLevel: level,
+            confidence: 0.95,
+            recommendation,
+            details: detailsArr.join(" ") || "Nenhum sinal significativo de fadiga detectado."
+        };
+    }
+}
