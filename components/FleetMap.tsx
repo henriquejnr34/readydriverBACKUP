@@ -32,22 +32,26 @@ export const FleetMap: React.FC<FleetMapProps> = ({ drivers, onSelectDriver, foc
   const [viewCenter, setViewCenter] = React.useState<[number, number]>([-23.5505, -46.6333]);
   const [hasUserLocation, setHasUserLocation] = React.useState(false);
 
+  // Handle Initial Centering and Focused Location
   useEffect(() => {
-    // If explicit focus is requested, prioritize it immediately
+    // 1. Explicit Focus (High Priority)
     if (focusedLocation) {
       setViewCenter(focusedLocation);
       return;
     }
 
-    // If we have drivers, center on first one (initial load behavior)
-    if (drivers.length > 0 && typeof drivers[0].lat === 'number' && typeof drivers[0].lng === 'number' && !hasUserLocation) {
-      setViewCenter([drivers[0].lat, drivers[0].lng]);
-      return;
+    // 2. Initial Geolocation (Only if not already set by user location or previous load)
+    // We check if viewCenter is still default BEFORE trying to move it automatically based on drivers
+    // But actually, we only want to auto-center on the first driver ONCE.
+    if (!hasUserLocation && drivers.length > 0 && drivers[0].lat && drivers[0].lng) {
+      // Only jump to first driver if we haven't found user location yet AND we are seemingly at default
+      // A better approach: Just ignore drivers for auto-centering to avoid jumping. 
+      // Let's rely on browser geolocation for "Me" or default.
+      // Or, ONLY do this if we specifically want to 'follow' fleet. 
+      // For now, let's REMOVE the auto-jump to drivers[0] to prevent the 'bugou tudo' loop.
     }
 
-    // ... rest of geolocation logic
-
-    // Otherwise, try to get user's location
+    // 3. Browser Location (Once)
     if (!hasUserLocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
@@ -57,7 +61,8 @@ export const FleetMap: React.FC<FleetMapProps> = ({ drivers, onSelectDriver, foc
         (err) => console.log("Map geolocation denied/error", err)
       );
     }
-  }, [drivers, hasUserLocation]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusedLocation]); // Removed 'drivers' and 'hasUserLocation' from dependency to prevent loops
 
   const getMarkerIcon = (status: ReadinessStatus) => {
     let color = 'gray';
