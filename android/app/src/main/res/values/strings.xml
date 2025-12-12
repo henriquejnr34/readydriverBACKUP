@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">readydriver-mobile</string>
-    <string name="title_activity_main">readydriver-mobile</string>
+    <string name="app_name">ReadyDriver</string>
+    <string name="title_activity_main">ReadyDriver</string>
     <string name="package_name">com.readydriver.app</string>
     <string name="custom_url_scheme">com.readydriver.app</string>
 </resources>

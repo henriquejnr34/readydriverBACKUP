@@ -40,16 +40,45 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
    const [selectedDriver, setSelectedDriver] = useState<DriverProfile | null>(null);
    const [isTelemedicineActive, setIsTelemedicineActive] = useState(false);
    const [telemedicineTarget, setTelemedicineTarget] = useState<DriverProfile | null>(null);
-   const [drivers, setDrivers] = useState<DriverProfile[]>([]);
+   const [mapCenter, setMapCenter] = useState<[number, number] | null>(null);
 
+   // Extended State for UI
+   const [drivers, setDrivers] = useState<(DriverProfile & { isOnline?: boolean })[]>([]);
+
+   // Filters & Search
+   const [searchTerm, setSearchTerm] = useState('');
+   const [statusFilter, setStatusFilter] = useState<'ALL' | ReadinessStatus>('ALL');
+
+   // Fetch Data on Mount
    // Fetch Data on Mount
    const loadData = async () => {
       try {
-         // Using MOCK + Socket Updates for instant gratification check
-         // Start with empty list to allow real socket data to populate (and center map)
-         setDrivers([]);
+         // 1. Load All Users (filtered by Driver role)
+         const allUsers = await UserService.getAll(); // Assumes api.get('/users') returns User[]
+
+         const driverUsers = allUsers
+            .filter((u: any) => u.role === 'DRIVER')
+            .map((u: any) => ({
+               id: u.id,
+               name: u.name,
+               license: (u as any).license || '---',
+               phone: (u as any).phone || '---',
+               status: (u as any).status || ReadinessStatus.FIT,
+               lastTestTime: (u as any).lastTestTime || '---',
+               riskScore: 0,
+               streakDays: u.streak || 0,
+               vehiclePlate: (u as any).vehiclePlate || (u as any).plate || '---', // Handle both potential field names
+               lat: (u as any).lat || 0,
+               lng: (u as any).lng || 0,
+               trainings: (u as any).trainings || [],
+               isOnline: false // Default to offline until socket says otherwise
+            }));
+
+         setDrivers(driverUsers);
+
       } catch (error) {
          console.error("Failed to load data", error);
+         addToast("Erro ao carregar lista de motoristas.", "error");
       }
    };
 
@@ -71,23 +100,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
          setDrivers(prev => {
             const index = prev.findIndex(d => d.id === data.driverId);
             if (index >= 0) {
-               return prev.map(d => d.id === data.driverId ? { ...d, lat: data.lat, lng: data.lng, status: data.status as ReadinessStatus } : d);
-            } else {
-               // New Driver Found on Socket! Add them.
-               return [...prev, {
-                  id: data.driverId,
-                  name: `Motorista ${data.driverId.substring(0, 4)}`, // Fallback name
-                  license: '---',
-                  phone: '---',
-                  status: data.status as ReadinessStatus,
-                  lastTestTime: 'Agora',
-                  riskScore: 0,
-                  streakDays: 0,
-                  vehiclePlate: '---',
+               // Update existing driver
+               return prev.map(d => d.id === data.driverId ? {
+                  ...d,
                   lat: data.lat,
                   lng: data.lng,
-                  trainings: []
-               }];
+                  status: data.status as ReadinessStatus,
+                  isOnline: true // Mark as Online!
+               } : d);
+            } else {
+               // Unknown driver (maybe new or mismatch), optionally add them? 
+               // For now, let's just ignore to keep list consistent with DB, 
+               // OR add them as ephemeral only if we really want.
+               // Let's NOT add ephemeral to avoid admin/manager showing up if they emit location by mistake.
+               return prev;
             }
          });
       });
@@ -176,6 +202,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
          case ReadinessStatus.UNFIT: return <span className="px-3 py-1 rounded-full text-xs font-black bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:border-rose-800 animate-pulse">INAPTO</span>;
          case ReadinessStatus.PAUSED: return <span className="px-3 py-1 rounded-full text-xs font-black bg-indigo-100 text-indigo-700 border border-indigo-200 dark:bg-indigo-900/30 dark:text-indigo-400 dark:border-indigo-800">PAUSA</span>;
       }
+   };
+
+   // --- DATA PROCESSING FOR UI ---
+   const filteredDrivers = drivers.filter(d => {
+      const matchesSearch = d.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+         (d.vehiclePlate || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+         (d.license || '').toLowerCase().includes(searchTerm.toLowerCase());
+
+      const matchesFilter = statusFilter === 'ALL' || d.status === statusFilter;
+
+      return matchesSearch && matchesFilter;
+   });
+
+   const handleExport = () => {
+      if (drivers.length === 0) {
+         addToast("Nenhum dado para exportar.", "error");
+         return;
+      }
+
+      const csvHeader = "ID,Nome,Placa,Status,Online,Ultimo Teste\n";
+      const csvRows = filteredDrivers.map(d =>
+         `${d.id},"${d.name}","${d.vehiclePlate}",${d.status},${d.isOnline ? 'SIM' : 'NÃO'},${d.lastTestTime}`
+      ).join("\n");
+
+      const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `drivers_report_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      addToast("Relatório baixado com sucesso!", "success");
    };
 
    const toggleTestRequirement = (test: TestType) => {
@@ -444,7 +501,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
                      Monitoramento Global
                   </h3>
                   <div className="flex-1 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 relative shadow-inner">
-                     <FleetMap drivers={drivers} onSelectDriver={setSelectedDriver} />
+                     <FleetMap
+                        drivers={drivers}
+                        onSelectDriver={setSelectedDriver}
+                        focusedLocation={mapCenter}
+                     />
                   </div>
                </div>
             )}
@@ -452,80 +513,132 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, tenant: in
             {/* DRIVERS TAB */}
             {activeTab === 'drivers' && (
                <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 overflow-hidden animate-in fade-in transition-colors">
-                  <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
-                     <div className="relative w-96">
-                        <input type="text" placeholder="Buscar por nome, placa ou CNH..." className="w-full pl-10 pr-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm text-slate-900 dark:text-white" />
+                  <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row justify-between items-center bg-slate-50/50 dark:bg-slate-800/50 gap-4">
+                     <div className="relative w-full md:w-96">
+                        <input
+                           type="text"
+                           placeholder="Buscar por nome, placa ou CNH..."
+                           value={searchTerm}
+                           onChange={(e) => setSearchTerm(e.target.value)}
+                           className="w-full pl-10 pr-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm text-slate-900 dark:text-white"
+                        />
                         <i className="lni lni-search absolute left-3 top-3.5 text-slate-400"></i>
                      </div>
-                     <div className="flex gap-2">
-                        <button className="p-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-500 dark:text-slate-400 hover:text-indigo-600 hover:border-indigo-200 dark:hover:border-indigo-800 transition-colors">
-                           <i className="lni lni-funnel"></i>
-                        </button>
-                        <Button variant="primary" onClick={() => setShowAddDriverModal(true)} className="!w-auto !py-2.5 !px-5 text-sm !rounded-xl shadow-indigo-200 dark:shadow-none shadow-lg">
-                           <i className="lni lni-plus mr-2"></i> Adicionar Motorista
+                     <div className="flex gap-2 w-full md:w-auto">
+                        <div className="relative">
+                           <select
+                              value={statusFilter}
+                              onChange={(e) => setStatusFilter(e.target.value as any)}
+                              className="appearance-none pl-4 pr-10 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-500 dark:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer shadow-sm"
+                           >
+                              <option value="ALL">Todos os Status</option>
+                              <option value={ReadinessStatus.FIT}>Apto</option>
+                              <option value={ReadinessStatus.WARNING}>Atenção</option>
+                              <option value={ReadinessStatus.UNFIT}>Inapto</option>
+                              <option value={ReadinessStatus.PAUSED}>Pausa</option>
+                           </select>
+                           <i className="lni lni-chevron-down absolute right-3 top-3.5 text-slate-400 pointer-events-none"></i>
+                        </div>
+
+                        <Button variant="secondary" onClick={handleExport} className="!w-auto !py-2.5 !px-5 text-sm !rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 shadow-sm">
+                           <i className='lni lni-download'></i>
+                        </Button>
+                        <Button variant="primary" onClick={() => setShowAddDriverModal(true)} className="!w-auto !py-2.5 !px-5 text-sm !rounded-xl shadow-indigo-200 dark:shadow-none shadow-lg whitespace-nowrap">
+                           <i className="lni lni-plus mr-2"></i> Novo Motorista
                         </Button>
                      </div>
                   </div>
-                  <table className="w-full text-left border-collapse">
-                     <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
-                        <tr className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                           <th className="px-6 py-4">Motorista</th>
-                           <th className="px-6 py-4">Status de Prontidão</th>
-                           <th className="px-6 py-4">Último Reporte</th>
-                           <th className="px-6 py-4">Streak</th>
-                           <th className="px-6 py-4 text-right">Ações</th>
-                        </tr>
-                     </thead>
-                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {drivers.map(driver => (
-                           <tr key={driver.id} className="hover:bg-indigo-50/30 dark:hover:bg-indigo-900/10 transition-colors group">
-                              <td className="px-6 py-4">
-                                 <div className="flex items-center gap-3">
-                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-white shadow-sm ${['bg-indigo-500', 'bg-purple-500', 'bg-blue-500', 'bg-emerald-500', 'bg-orange-500'][parseInt(driver.id) % 5]
-                                       }`}>
-                                       {driver.name.charAt(0)}
-                                    </div>
-                                    <div>
-                                       <p className="font-bold text-slate-800 dark:text-white text-sm group-hover:text-indigo-700 dark:group-hover:text-indigo-400">{driver.name}</p>
-                                       <p className="text-[10px] text-slate-400 font-bold uppercase">{driver.vehiclePlate || 'Sem Veículo'}</p>
-                                    </div>
-                                 </div>
-                              </td>
-                              <td className="px-6 py-4">{getStatusBadge(driver.status)}</td>
-                              <td className="px-6 py-4">
-                                 <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-                                    <i className="lni lni-timer text-slate-300 dark:text-slate-600"></i>
-                                    {driver.lastTestTime}
-                                 </div>
-                              </td>
-                              <td className="px-6 py-4">
-                                 <div className="flex items-center gap-2" title={`${driver.streakDays} dias sem incidentes`}>
-                                    <i className="lni lni-fire text-orange-500"></i>
-                                    <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{driver.streakDays}</span>
-                                 </div>
-                              </td>
-                              <td className="px-6 py-4 text-right">
-                                 <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <button
-                                       onClick={() => startTelemedicine(driver)}
-                                       className="w-8 h-8 flex items-center justify-center bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded-lg hover:bg-rose-200 dark:hover:bg-rose-900/50 hover:scale-110 transition-all shadow-sm"
-                                       title="Iniciar Telemedicina"
-                                    >
-                                       <i className="lni lni-video"></i>
-                                    </button>
-                                    <button
-                                       onClick={() => setSelectedDriver(driver)}
-                                       className="w-8 h-8 flex items-center justify-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-300 hover:scale-110 transition-all shadow-sm"
-                                       title="Ver Detalhes"
-                                    >
-                                       <i className="lni lni-eye"></i>
-                                    </button>
-                                 </div>
-                              </td>
+                  <div className="overflow-x-auto">
+                     <table className="w-full text-left border-collapse min-w-[800px]">
+                        <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
+                           <tr className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                              <th className="px-6 py-4">Status</th>
+                              <th className="px-6 py-4">Motorista</th>
+                              <th className="px-6 py-4">Prontidão</th>
+                              <th className="px-6 py-4">Último Reporte</th>
+                              <th className="px-6 py-4">Streak</th>
+                              <th className="px-6 py-4 text-right">Ações</th>
                            </tr>
-                        ))}
-                     </tbody>
-                  </table>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                           {filteredDrivers.length === 0 ? (
+                              <tr>
+                                 <td colSpan={6} className="px-6 py-12 text-center text-slate-400">
+                                    Nenhum motorista encontrado.
+                                 </td>
+                              </tr>
+                           ) : (
+                              filteredDrivers.map(driver => (
+                                 <tr key={driver.id} className="hover:bg-indigo-50/30 dark:hover:bg-indigo-900/10 transition-colors group">
+                                    <td className="px-6 py-4">
+                                       <div className="flex flex-col items-center justify-center w-fit">
+                                          <div className={`w-3 h-3 rounded-full ${driver.isOnline ? 'bg-emerald-500 shadow-emerald-500/50 shadow-lg animate-pulse' : 'bg-slate-300 dark:bg-slate-600'}`}></div>
+                                          <span className="text-[10px] font-bold text-slate-400 uppercase mt-1">{driver.isOnline ? 'Online' : 'Offline'}</span>
+                                       </div>
+                                    </td>
+                                    <td className="px-6 py-4">
+                                       <div className="flex items-center gap-3">
+                                          <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-white shadow-sm ${['bg-indigo-500', 'bg-purple-500', 'bg-blue-500', 'bg-emerald-500', 'bg-orange-500'][parseInt(driver.id.replace(/\D/g, '') || '0') % 5]
+                                             }`}>
+                                             {driver.name.charAt(0)}
+                                          </div>
+                                          <div>
+                                             <p className="font-bold text-slate-800 dark:text-white text-sm group-hover:text-indigo-700 dark:group-hover:text-indigo-400">{driver.name}</p>
+                                             <p className="text-[10px] text-slate-400 font-bold uppercase">{driver.vehiclePlate || 'Sem Veículo'}</p>
+                                          </div>
+                                       </div>
+                                    </td>
+                                    <td className="px-6 py-4">{getStatusBadge(driver.status)}</td>
+                                    <td className="px-6 py-4">
+                                       <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                                          <i className="lni lni-timer text-slate-300 dark:text-slate-600"></i>
+                                          {driver.lastTestTime}
+                                       </div>
+                                    </td>
+                                    <td className="px-6 py-4">
+                                       <div className="flex items-center gap-2" title={`${driver.streakDays} dias sem incidentes`}>
+                                          <i className="lni lni-fire text-orange-500"></i>
+                                          <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{driver.streakDays}</span>
+                                       </div>
+                                    </td>
+                                    <td className="px-6 py-4 text-right">
+                                       <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                          <button
+                                             onClick={() => {
+                                                if (driver.lat && driver.lng) {
+                                                   setMapCenter([driver.lat, driver.lng]);
+                                                   setActiveTab('map');
+                                                   addToast(`Focando em ${driver.name}`, 'info');
+                                                } else {
+                                                   addToast("Localização não disponível para este motorista.", "warning");
+                                                }
+                                             }}
+                                             className="w-8 h-8 flex items-center justify-center bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 hover:scale-110 transition-all shadow-sm"
+                                             title="Ver no Mapa"
+                                          >
+                                             <i className="lni lni-map-marker"></i>
+                                          </button>
+                                          <button
+                                             onClick={() => startTelemedicine(driver)}
+                                             className="w-8 h-8 flex items-center justify-center bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-900/50 hover:scale-110 transition-all shadow-sm"
+                                             title="Iniciar Telemedicina"
+                                          >
+                                             <i className="lni lni-video"></i>
+                                          </button>
+                                          <button
+                                             onClick={() => setSelectedDriver(driver)}
+                                             className="w-8 h-8 flex items-center justify-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-300 hover:scale-110 transition-all shadow-sm"
+                                             title="Ver Detalhes"
+                                          >
+                                             <i className="lni lni-eye"></i>
+                                          </button>
+                                       </div>
+                                    </td>
+                                 </tr>
+                              )))}
+                        </tbody>
+                     </table>
+                  </div>
                </div>
             )}
 

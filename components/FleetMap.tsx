@@ -15,28 +15,37 @@ L.Icon.Default.mergeOptions({
 interface FleetMapProps {
   drivers: DriverProfile[];
   onSelectDriver: (driver: DriverProfile) => void;
+  focusedLocation?: [number, number] | null;
 }
 
 const MapUpdater: React.FC<{ center: [number, number] }> = ({ center }) => {
   const map = useMap();
   useEffect(() => {
     if (center && typeof center[0] === 'number' && typeof center[1] === 'number') {
-      map.setView(center, 13);
+      map.setView(center, 15); // Closer zoom when focused
     }
   }, [center, map]);
   return null;
 }
 
-export const FleetMap: React.FC<FleetMapProps> = ({ drivers, onSelectDriver }) => {
+export const FleetMap: React.FC<FleetMapProps> = ({ drivers, onSelectDriver, focusedLocation }) => {
   const [viewCenter, setViewCenter] = React.useState<[number, number]>([-23.5505, -46.6333]);
   const [hasUserLocation, setHasUserLocation] = React.useState(false);
 
   useEffect(() => {
-    // If we have drivers, prioritize them
-    if (drivers.length > 0 && typeof drivers[0].lat === 'number' && typeof drivers[0].lng === 'number') {
+    // If explicit focus is requested, prioritize it immediately
+    if (focusedLocation) {
+      setViewCenter(focusedLocation);
+      return;
+    }
+
+    // If we have drivers, center on first one (initial load behavior)
+    if (drivers.length > 0 && typeof drivers[0].lat === 'number' && typeof drivers[0].lng === 'number' && !hasUserLocation) {
       setViewCenter([drivers[0].lat, drivers[0].lng]);
       return;
     }
+
+    // ... rest of geolocation logic
 
     // Otherwise, try to get user's location
     if (!hasUserLocation) {
